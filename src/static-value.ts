@@ -12,7 +12,120 @@ export interface StaticValue {
 }
 
 /**
- * Evaluates primitive literals, templates, supported unary operations, and
+ * Evaluates BigInt arithmetic and bitwise operators with bounded result sizes.
+ * Shifts and exponentiation can grow results disproportionately to the input.
+ */
+function getBigIntBinaryValue(
+  operator: ESTree.BinaryOperator,
+  left: bigint,
+  right: bigint,
+): StaticValue | undefined {
+  switch (operator) {
+    case '+':
+      return { value: left + right }
+    case '-':
+      return { value: left - right }
+    case '*':
+      return { value: left * right }
+    case '/':
+      return right === 0n ? undefined : { value: left / right }
+    case '%':
+      return right === 0n ? undefined : { value: left % right }
+    case '&':
+      return { value: left & right }
+    case '|':
+      return { value: left | right }
+    case '^':
+      return { value: left ^ right }
+    default:
+      return undefined
+  }
+}
+
+/**
+ * Evaluates binary operators on known primitives using JavaScript coercion.
+ */
+function getBinaryValue(
+  operator: ESTree.BinaryOperator,
+  left: StaticValue['value'],
+  right: StaticValue['value'],
+): StaticValue | undefined {
+  switch (operator) {
+    case '==':
+      return { value: left == right }
+    case '!=':
+      return { value: left != right }
+    case '===':
+      return { value: left === right }
+    case '!==':
+      return { value: left !== right }
+  }
+
+  if (
+    operator === '+' &&
+    (typeof left === 'string' || typeof right === 'string')
+  ) {
+    return { value: String(left) + String(right) }
+  }
+
+  // Keep strings and BigInts intact for the relational operators' native coercion.
+  const leftOperand =
+    typeof left === 'string' || typeof left === 'bigint' ? left : Number(left)
+  const rightOperand =
+    typeof right === 'string' || typeof right === 'bigint'
+      ? right
+      : Number(right)
+  switch (operator) {
+    case '<':
+      return { value: leftOperand < rightOperand }
+    case '<=':
+      return { value: leftOperand <= rightOperand }
+    case '>':
+      return { value: leftOperand > rightOperand }
+    case '>=':
+      return { value: leftOperand >= rightOperand }
+  }
+
+  if (typeof left === 'bigint' || typeof right === 'bigint') {
+    return typeof left === 'bigint' && typeof right === 'bigint'
+      ? getBigIntBinaryValue(operator, left, right)
+      : undefined
+  }
+
+  const leftNumber = Number(leftOperand)
+  const rightNumber = Number(rightOperand)
+  switch (operator) {
+    case '+':
+      return { value: leftNumber + rightNumber }
+    case '-':
+      return { value: leftNumber - rightNumber }
+    case '*':
+      return { value: leftNumber * rightNumber }
+    case '/':
+      return { value: leftNumber / rightNumber }
+    case '%':
+      return { value: leftNumber % rightNumber }
+    case '**':
+      return { value: leftNumber ** rightNumber }
+    case '<<':
+      return { value: leftNumber << rightNumber }
+    case '>>':
+      return { value: leftNumber >> rightNumber }
+    case '>>>':
+      return { value: leftNumber >>> rightNumber }
+    case '&':
+      return { value: leftNumber & rightNumber }
+    case '|':
+      return { value: leftNumber | rightNumber }
+    case '^':
+      return { value: leftNumber ^ rightNumber }
+    default:
+      return undefined
+  }
+}
+
+/**
+ * Evaluates primitive literals, templates, supported unary and binary operations, and
  * short-circuit expressions using syntax alone.
  *
  * @param node - The AST expression to evaluate.
@@ -76,6 +189,21 @@ export function getStaticValue(
         default:
           return undefined
       }
+    }
+    case 'BinaryExpression': {
+      if (
+        expression.operator === 'in' ||
+        expression.operator === 'instanceof'
+      ) {
+        return undefined
+      }
+      const left = getStaticValue(expression.left)
+      const right = getStaticValue(expression.right)
+      return (
+        left &&
+        right &&
+        getBinaryValue(expression.operator, left.value, right.value)
+      )
     }
     case 'LogicalExpression': {
       const left = getStaticValue(expression.left)

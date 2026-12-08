@@ -21,16 +21,18 @@ export {
   findVariable,
   getImportBinding,
   getImportedCallee,
+  getImportedCalleePath,
   getImportReferences,
 } from './scope'
-export type { ImportBinding, ImportedCallee } from './scope'
+export type { ImportBinding, ImportedCallee, ImportedCalleePath } from './scope'
 export {
   getFunctionHeadLocation,
   getLintDirectives,
   removeCommaSeparatedItem,
+  removeImportSpecifier,
   removeSeparatedItem,
 } from './source-code'
-export type { LintDirective } from './source-code'
+export type { LintDirective, RemoveImportSpecifierOptions } from './source-code'
 export { getStaticValue, hasSideEffect } from './static-value'
 export type { StaticValue } from './static-value'
 export { isComment, isPunctuator } from './tokens'

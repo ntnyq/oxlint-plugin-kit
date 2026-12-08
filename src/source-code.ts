@@ -311,6 +311,184 @@ export function removeCommaSeparatedItem(
 }
 
 /**
+ * Controls module loading when removing an import specifier.
+ */
+export interface RemoveImportSpecifierOptions {
+  /**
+   * Keep loading the module when its last value binding is removed.
+   * @default true
+   */
+  preserveSideEffects?: boolean
+}
+
+/**
+ * Checks whether a specifier belongs to an inline TypeScript `type` import.
+ */
+function isInlineTypeImport(
+  specifier: ESTree.ImportDeclarationSpecifier,
+): boolean {
+  return specifier.type === 'ImportSpecifier' && specifier.importKind === 'type'
+}
+
+/**
+ * Gets the span from the start of one token to the end of another.
+ */
+function getTokenSpan(first: Span, last: Span): Span {
+  return {
+    start: first.range[0],
+    end: last.range[1],
+    range: [first.range[0], last.range[1]],
+    loc: { start: first.loc.start, end: last.loc.end },
+  }
+}
+
+/**
+ * Removes a declaration, retaining a statement boundary if its neighbors could join.
+ */
+function removeImportDeclaration(
+  fixer: Fixer,
+  sourceCode: FixSourceCode,
+  declaration: ESTree.ImportDeclaration,
+): Fix[] | undefined {
+  if (sourceCode.getCommentsInside(declaration).length > 0) {
+    return undefined
+  }
+  const before = sourceCode.getTokenBefore(declaration)
+  const after = sourceCode.getTokenAfter(declaration)
+  const needsBoundary =
+    before &&
+    !isPunctuator(before, ';') &&
+    (after?.type === 'Template' ||
+      after?.type === 'RegularExpression' ||
+      (isPunctuator(after) &&
+        ['(', '[', '+', '-', '<', '/'].includes(after.value)))
+  return [
+    needsBoundary
+      ? fixer.replaceText(declaration, ';')
+      : fixer.remove(declaration),
+  ]
+}
+
+/**
+ * Removes a binding from an ES module import. The last runtime binding becomes
+ * a side-effect import by default. A declaration-level `import type` is removed
+ * when its last binding is removed.
+ *
+ * @param fixer - The Oxlint fixer supplied to the report's fix callback.
+ * @param sourceCode - The current file's source code with token and comment access.
+ * @param specifier - The import binding to remove.
+ * @param [options] - Whether to preserve module loading when removing a value binding.
+ * @returns The edits in source order, or `undefined` if comments or import
+ *   semantics prevent a safe edit under the selected policy.
+ * @example
+ * ```ts
+ * import { removeImportSpecifier } from 'oxlint-plugin-kit'
+ *
+ * // Inside a rule's fix callback for import { register } from 'pkg'.
+ * return removeImportSpecifier(fixer, context.sourceCode, specifier)
+ * // The fixed source is import 'pkg'.
+ * ```
+ */
+export function removeImportSpecifier(
+  fixer: Fixer,
+  sourceCode: FixSourceCode & Pick<SourceCode, 'getFirstToken' | 'text'>,
+  specifier: ESTree.ImportDeclarationSpecifier,
+  options?: RemoveImportSpecifierOptions,
+): Fix[] | undefined {
+  const declaration = specifier.parent
+  if (
+    declaration.type !== 'ImportDeclaration' ||
+    !declaration.specifiers.includes(specifier)
+  ) {
+    return undefined
+  }
+
+  const { specifiers } = declaration
+  const preserveSideEffects = options?.preserveSideEffects !== false
+  const isTypeDeclaration = declaration.importKind === 'type'
+  if (
+    preserveSideEffects &&
+    !isTypeDeclaration &&
+    (isInlineTypeImport(specifier)
+      ? specifiers.length === 1
+      : specifiers.length > 1 &&
+        specifiers.every(
+          candidate => candidate === specifier || isInlineTypeImport(candidate),
+        ))
+  ) {
+    // Inline type specifiers may leave a runtime import depending on TypeScript emit options.
+    return undefined
+  }
+
+  if (specifiers.length > 1) {
+    const first = specifiers[0]
+    let removals: Fix[] | undefined
+    if (
+      specifiers.length === 2 &&
+      first?.type === 'ImportDefaultSpecifier' &&
+      specifier.type === 'ImportSpecifier'
+    ) {
+      const comma = sourceCode.getTokenAfter(first)
+      const close = sourceCode.getTokenAfter(specifier)
+      const brace = isPunctuator(close, ',')
+        ? sourceCode.getTokenAfter(close)
+        : close
+      if (isPunctuator(comma, ',') && isPunctuator(brace, '}')) {
+        removals = removeSeparatedItem(
+          fixer,
+          sourceCode,
+          getTokenSpan(comma, brace),
+        )
+      }
+    } else {
+      removals = removeCommaSeparatedItem(
+        fixer,
+        sourceCode,
+        specifier,
+        specifiers,
+      )
+    }
+    if (!removals) {
+      return undefined
+    }
+
+    // Overlap other binding edits on this declaration so the next fix sees the new binding list.
+    const [start, end] = declaration.range
+    let position = start
+    let replacement = ''
+    for (const removal of removals) {
+      replacement += sourceCode.text.slice(position, removal.range[0])
+      position = removal.range[1]
+    }
+    replacement += sourceCode.text.slice(position, end)
+    return [fixer.replaceText(declaration, replacement)]
+  }
+
+  if (isTypeDeclaration || !preserveSideEffects) {
+    return removeImportDeclaration(fixer, sourceCode, declaration)
+  }
+  if (declaration.phase === 'source' || declaration.phase === 'defer') {
+    return undefined
+  }
+
+  const keyword = sourceCode.getFirstToken(declaration)
+  const from = sourceCode.getTokenBefore(declaration.source)
+  if (keyword?.value !== 'import' || from?.value !== 'from') {
+    return undefined
+  }
+  const clause = getTokenSpan(keyword, from)
+  if (sourceCode.getCommentsInside(clause).length > 0) {
+    return undefined
+  }
+  return [
+    fixer.replaceTextRange(
+      [keyword.range[1], from.range[1]],
+      from.range[1] === declaration.source.range[0] ? ' ' : '',
+    ),
+  ]
+}
+
+/**
  * The directives and parsing problems returned by Oxlint for one file.
  */
 type NativeDirectives = ReturnType<SourceCode['getDisableDirectives']>

@@ -462,6 +462,44 @@ run({
     },
     { code: '+1n;', settings: { type: 'UnaryExpression', effect: true } },
     {
+      code: "'read' + 'File';",
+      settings: { type: 'BinaryExpression', known: true, value: 'readFile' },
+    },
+    {
+      code: '10 * 1000 + (true - null);',
+      settings: { type: 'BinaryExpression', known: true, value: 10001 },
+    },
+    {
+      code: "'3' < 4n && 9n / 2n === 4n && (2 ** 3 | 1) == '9';",
+      settings: { type: 'LogicalExpression', known: true, value: true },
+    },
+    {
+      code: "(void 0) + '!';",
+      settings: { type: 'BinaryExpression', known: true, value: 'undefined!' },
+    },
+    { code: '1n + 1;', settings: { type: 'BinaryExpression', effect: true } },
+    { code: '1n / 0n;', settings: { type: 'BinaryExpression', effect: true } },
+    {
+      code: '2n ** -1n;',
+      settings: { type: 'BinaryExpression', effect: true },
+    },
+    {
+      code: '2 * work();',
+      settings: { type: 'BinaryExpression', effect: true },
+    },
+    {
+      code: "'key' in 0;",
+      settings: { type: 'BinaryExpression', effect: true },
+    },
+    {
+      code: "object['read' + 'File'];",
+      settings: {
+        type: 'MemberExpression',
+        property: 'readFile',
+        effect: true,
+      },
+    },
+    {
       code: 'typeof null;',
       settings: { type: 'UnaryExpression', known: true, value: 'object' },
     },

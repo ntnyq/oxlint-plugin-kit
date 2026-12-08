@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import type { ESTree } from '@oxlint/plugins'
+import type { ESTree, Fix } from '@oxlint/plugins'
+import { expectTypeOf } from 'vitest'
 import {
   defineTypedRule,
   getDeclarationJsdoc,
@@ -8,6 +9,7 @@ import {
   isComment,
   isPunctuator,
   removeCommaSeparatedItem,
+  removeImportSpecifier,
   removeSeparatedItem,
   unwrapExpression,
 } from '../src'
@@ -283,6 +285,139 @@ run({
     },
     { code: '({ set item(target) {} })', output: null, errors: 1 },
     { code: 'class Box { set item(target) {} }', output: null, errors: 1 },
+  ],
+})
+
+run({
+  name: 'remove-import-specifier',
+  rule: defineTypedRule({
+    meta: {
+      fixable: 'code',
+      messages: { remove: 'Remove the import binding.' },
+    },
+    create({ report, settings, sourceCode }) {
+      return {
+        ImportDeclaration(node) {
+          const specifier = node.specifiers.find(
+            candidate => candidate.local.name === 'target',
+          )
+          if (specifier) {
+            report({
+              node: specifier,
+              messageId: 'remove',
+              fix(fixer) {
+                const options = settings['removeSideEffects']
+                  ? { preserveSideEffects: false }
+                  : undefined
+                const fix = removeImportSpecifier(
+                  fixer,
+                  sourceCode,
+                  specifier,
+                  options,
+                )
+                expectTypeOf(fix).toEqualTypeOf<Fix[] | undefined>()
+                return fix
+              },
+            })
+          }
+        },
+      }
+    },
+  }),
+  config: { languageOptions: { parserOptions: { lang: 'ts' } } },
+  valid: ["import 'pkg'", "import { keep } from 'pkg'"],
+  invalid: [
+    {
+      code: "import {target,keep} from 'pkg'",
+      output: "import {keep} from 'pkg'",
+      errors: 1,
+    },
+    {
+      code: "import target, * as keep from 'pkg'",
+      output: "import  * as keep from 'pkg'",
+      errors: 1,
+    },
+    {
+      code: "import keep, * as target from 'pkg'",
+      output: "import keep  from 'pkg'",
+      errors: 1,
+    },
+    {
+      code: "import keep, { target, } from 'pkg'",
+      output: "import keep from 'pkg'",
+      errors: 1,
+    },
+    {
+      code: "import { target /* keep */, other } from 'pkg'",
+      output: "import {  /* keep */ other } from 'pkg'",
+      errors: 1,
+    },
+    {
+      code: "import { target } from 'pkg'",
+      output: "import 'pkg'",
+      errors: 1,
+    },
+    {
+      code: "import* as target from'pkg';",
+      output: "import 'pkg';",
+      errors: 1,
+    },
+    {
+      code: "import target from /* keep */ './data.json' with { type: 'json' }; // keep",
+      output: "import /* keep */ './data.json' with { type: 'json' }; // keep",
+      errors: 1,
+    },
+    {
+      code: "import target from 'pkg'",
+      output: '',
+      settings: { removeSideEffects: true },
+      errors: 1,
+    },
+    {
+      code: "import type { target } from 'pkg'",
+      output: '',
+      errors: 1,
+    },
+    {
+      code: "run()\nimport type { target } from 'pkg'\n[0].map(run)",
+      output: 'run()\n;\n[0].map(run)',
+      errors: 1,
+    },
+    {
+      code: "import {type target,keep} from 'pkg'",
+      output: "import {keep} from 'pkg'",
+      errors: 1,
+    },
+    {
+      code: "import { type keep, target } from 'pkg'",
+      output: null,
+      errors: 1,
+    },
+    {
+      code: "import { type target } from 'pkg'",
+      output: null,
+      errors: 1,
+    },
+    {
+      code: "import { target /* keep */ } from 'pkg'",
+      output: null,
+      errors: 1,
+    },
+    {
+      code: "import type { target /* keep */ } from 'pkg'",
+      output: null,
+      errors: 1,
+    },
+    {
+      code: "import source target from './module.wasm';",
+      output: null,
+      errors: 1,
+    },
+    {
+      code: "import defer * as target from 'pkg';",
+      output: null,
+      errors: 1,
+    },
   ],
 })
 

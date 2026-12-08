@@ -142,7 +142,17 @@ export function getImportBinding(
   sourceCode: Pick<SourceCode, 'getScope'>,
   identifier: NodeOfType<'Identifier'>,
 ): ImportBinding | undefined {
-  const variable = findReference(sourceCode, identifier)?.resolved
+  return getVariableImportBinding(
+    findReference(sourceCode, identifier)?.resolved,
+  )
+}
+
+/**
+ * Reads the ES module import that declares the resolved variable.
+ */
+function getVariableImportBinding(
+  variable: Variable | null | undefined,
+): ImportBinding | undefined {
   if (variable?.defs.length !== 1) {
     return undefined
   }
@@ -183,6 +193,20 @@ export function getImportBinding(
     }
   }
   return undefined
+}
+
+/**
+ * Checks whether an import binding can provide a runtime exported value.
+ */
+function isValueImport(
+  binding: ImportBinding | undefined,
+): binding is ImportBinding {
+  return (
+    binding !== undefined &&
+    !binding.typeOnly &&
+    (binding.specifier.parent.type !== 'ImportDeclaration' ||
+      binding.specifier.parent.phase !== 'source')
+  )
 }
 
 /**
@@ -236,13 +260,7 @@ export function getImportedCallee(
   }
 
   const binding = getImportBinding(sourceCode, identifier)
-  if (
-    !binding ||
-    binding.typeOnly ||
-    (binding.specifier.parent.type === 'ImportDeclaration' &&
-      binding.specifier.parent.phase === 'source') ||
-    (binding.importedName === null) !== isMember
-  ) {
+  if (!isValueImport(binding) || (binding.importedName === null) !== isMember) {
     return undefined
   }
 
@@ -258,6 +276,128 @@ export function getImportedCallee(
     importedName,
     localName: binding.localName,
     specifier: binding.specifier,
+  }
+}
+
+/**
+ * The module specifier and static member path of an imported call target.
+ */
+export interface ImportedCalleePath {
+  /**
+   * The module specifier written in the import declaration.
+   */
+  source: string
+
+  /**
+   * The export name (including `default`), followed by any member names.
+   */
+  path: [string, ...string[]]
+}
+
+/**
+ * Adds the property names between a const binding and its initializer, in reverse order.
+ * Defaults, rest bindings, and array patterns cannot be traced to a static member path.
+ */
+function appendBindingPath(
+  definition: NodeOfType<'VariableDeclarator'>,
+  name: NodeOfType<'Identifier'>,
+  path: string[],
+): boolean {
+  let binding: ESTree.Node = name
+  while (binding !== definition.id) {
+    const property: ESTree.Node = binding.parent
+    if (
+      property.type !== 'Property' ||
+      property.value !== binding ||
+      property.parent.type !== 'ObjectPattern'
+    ) {
+      return false
+    }
+    const key = getStaticPropertyName(property)
+    if (key === undefined) {
+      return false
+    }
+    path.push(key)
+    binding = property.parent
+  }
+  return true
+}
+
+/**
+ * Resolves a call or constructor through static members and same-file `const`
+ * aliases, including object destructuring. The result describes the syntactic
+ * import origin using the current file's scope information.
+ *
+ * @param sourceCode - The current file's Oxlint source code with scope access.
+ * @param node - The call or constructor to resolve.
+ * @returns The module specifier and member path, or `undefined` when the
+ *   target has no statically traceable value import.
+ * @example
+ * ```ts
+ * import { getImportedCalleePath } from 'oxlint-plugin-kit'
+ *
+ * // Inside a CallExpression visitor for fs.promises.readFile().
+ * // The file imports fs with import * as fs from 'node:fs'.
+ * getImportedCalleePath(context.sourceCode, node)
+ * // { source: 'node:fs', path: ['promises', 'readFile'] }
+ * ```
+ */
+export function getImportedCalleePath(
+  sourceCode: Pick<SourceCode, 'getScope'>,
+  node: ESTree.CallExpression | ESTree.NewExpression,
+): ImportedCalleePath | undefined {
+  const path: string[] = []
+  let target = node.callee
+
+  while (true) {
+    const expression = unwrapExpression(target)
+    if (expression.type === 'ChainExpression') {
+      target = expression.expression
+      continue
+    }
+    if (expression.type === 'MemberExpression') {
+      const key = getStaticPropertyName(expression)
+      if (key === undefined) {
+        return undefined
+      }
+      path.push(key)
+      target = expression.object
+      continue
+    }
+    if (expression.type !== 'Identifier') {
+      return undefined
+    }
+
+    const variable = findReference(sourceCode, expression)?.resolved
+    const binding = getVariableImportBinding(variable)
+    if (binding) {
+      if (!isValueImport(binding)) {
+        return undefined
+      }
+      const exportedName = binding.importedName ?? path.pop()
+      return exportedName === undefined
+        ? undefined
+        : { source: binding.source, path: [exportedName, ...path.toReversed()] }
+    }
+
+    const definition =
+      variable?.defs.length === 1 ? variable.defs[0] : undefined
+    if (
+      definition?.type !== 'Variable' ||
+      definition.parent?.type !== 'VariableDeclaration' ||
+      definition.parent.kind !== 'const' ||
+      definition.node.type !== 'VariableDeclarator' ||
+      !definition.node.init ||
+      // Each alias must be declared before its use. This also excludes cycles.
+      definition.node.range[1] > expression.range[0] ||
+      variable?.references.some(
+        reference => reference.isWrite() && !reference.init,
+      ) ||
+      !appendBindingPath(definition.node, definition.name, path)
+    ) {
+      return undefined
+    }
+    target = definition.node.init
   }
 }
 

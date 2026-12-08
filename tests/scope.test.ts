@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict'
+import type { ESTree } from '@oxlint/plugins'
+import { expectTypeOf } from 'vitest'
+import type { ImportedCalleePath } from '../src'
 import {
   defineTypedRule,
   findReference,
   findVariable,
   getImportBinding,
   getImportedCallee,
+  getImportedCalleePath,
   getImportReferences,
 } from '../src'
 import { run } from '../src/vitest-tester'
@@ -91,6 +95,104 @@ run({
       function outer() { return local() }
       Missing()
     `,
+  ],
+  invalid: [],
+})
+
+run({
+  name: 'imported-callee-paths',
+  rule: defineTypedRule({
+    createOnce(context) {
+      const targets: (ImportedCalleePath | null)[] = []
+      function collectTarget(
+        node: ESTree.CallExpression | ESTree.NewExpression,
+      ) {
+        const target = getImportedCalleePath(context.sourceCode, node)
+        expectTypeOf(target).toEqualTypeOf<ImportedCalleePath | undefined>()
+        targets.push(target ?? null)
+      }
+
+      return {
+        before() {
+          targets.length = 0
+        },
+        CallExpression: collectTarget,
+        NewExpression: collectTarget,
+        'Program:exit'() {
+          assert.deepEqual(targets, context.settings['targets'])
+        },
+      }
+    },
+  }),
+  valid: [
+    {
+      code: `
+        import * as fs from 'node:fs'
+        import { promises as io } from 'node:fs'
+        import client from 'pkg'
+        import { 'quoted-name' as quoted } from 'pkg'
+        const alias = fs
+        const { ['read' + 'File']: read } = alias.promises
+        const { promises: { readFile: nested } } = fs
+        const readAgain = read
+        fs.promises.readFile()
+        io?.['read' + 'File']?.()
+        readAgain()
+        nested()
+        new client.Client()
+        quoted()
+        fs()
+        fs[key]()
+        function shadow(readAgain) { readAgain() }
+      `,
+      settings: {
+        targets: [
+          ...Array.from({ length: 4 }, () => ({
+            source: 'node:fs',
+            path: ['promises', 'readFile'],
+          })),
+          { source: 'pkg', path: ['default', 'Client'] },
+          { source: 'pkg', path: ['quoted-name'] },
+          null,
+          null,
+          null,
+        ],
+      },
+    },
+    {
+      filename: 'aliases.ts',
+      code: `
+        import { run } from 'pkg'
+        import type { Shape } from 'types';
+        import source wasm from './module.wasm';
+        const wrapped = run as typeof run
+        wrapped!()
+        let mutable = run
+        mutable()
+        const reassigned = run
+        reassigned = other
+        reassigned()
+        const { withDefault = run, ...rest } = run
+        withDefault()
+        rest.method()
+        const [element] = run
+        element()
+        const { [key]: dynamic } = run
+        dynamic()
+        early()
+        const early = run
+        const cycleA = cycleB, cycleB = cycleA
+        cycleB()
+        Shape()
+        wasm()
+      `,
+      settings: {
+        targets: [
+          { source: 'pkg', path: ['run'] },
+          ...Array.from({ length: 10 }, () => null),
+        ],
+      },
+    },
   ],
   invalid: [],
 })
