@@ -1,0 +1,12 @@
+# oxlint-plugin-kit documentation
+
+The rule authoring APIs and utilities are available from `oxlint-plugin-kit`. The Vitest adapter has its own entry point at `oxlint-plugin-kit/vitest-tester`.
+
+| Guide                                           | APIs                                                                                                                     |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| [Writing rules](./rules.md)                     | `defineTypedRule`, rule options, context, diagnostics, and inferred types                                                |
+| [AST and expressions](./ast.md)                 | `isNodeOfType`, `findAncestor`, `unwrapExpression`, `getStaticPropertyName`, `getStaticValue`, `hasSideEffect`           |
+| [Scopes and imports](./scope.md)                | `findVariable`, `findReference`, `getImportBinding`, `getImportReferences`, `getImportedCallee`, `getImportedCalleePath` |
+| [Source code](./source-code.md)                 | `isPunctuator`, `isComment`, `getFunctionHeadLocation`, `getLintDirectives`, `getDeclarationJsdoc`                       |
+| [Fixes](./fixes.md)                             | `removeSeparatedItem`, `removeCommaSeparatedItem`, `removeImportSpecifier`                                               |
+| [Testing rules with Vitest](./vitest-tester.md) | `run`, `runClassic`, `TestCases`, `RunOptions`                                                                           |

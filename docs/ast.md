@@ -1,0 +1,55 @@
+# AST and expressions
+
+## Node types
+
+| Type               | Meaning                                                                                                                                            |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NodeType`         | The union of Oxlint ESTree node discriminants, equivalent to `ESTree.Node['type']`.                                                                |
+| `NodeOfType<Type>` | The AST node shapes matching a discriminant or union of discriminants. It also narrows nodes that share an interface across several discriminants. |
+| `LiteralOf<Value>` | The literal node shapes for a value type or union of value types. Use `RegExp` for regular expression literals and `null` for null literals.       |
+
+```ts
+import type { LiteralOf, NodeOfType } from 'oxlint-plugin-kit'
+
+type FunctionNode = NodeOfType<
+  'FunctionDeclaration' | 'ArrowFunctionExpression'
+>
+type StringLiteral = LiteralOf<string>
+```
+
+## `isNodeOfType(node, type)`
+
+Checks an `ESTree.Node | null | undefined` against the given `NodeType`. A single literal discriminant narrows the node to `NodeOfType<Type>`. A dynamically selected discriminant returns a boolean without narrowing.
+
+```ts
+import { isNodeOfType } from 'oxlint-plugin-kit'
+
+// Inside a VariableDeclarator visitor.
+if (isNodeOfType(node.init, 'Identifier')) {
+  const initializerName = node.init.name
+}
+```
+
+## `findAncestor(node, type)`
+
+Walks up from the parent of an `ESTree.Node` and returns the nearest ancestor with the given `NodeType` as `NodeOfType<Type>`. Returns `undefined` when no ancestor matches.
+
+## `unwrapExpression(node)`
+
+Accepts an `ESTree.Node` and removes enclosing parentheses and TypeScript wrappers such as assertions, non-null assertions, instantiation expressions, and `satisfies` expressions. It preserves optional chains and keeps the input type for nodes without supported wrappers.
+
+## `getStaticPropertyName(node)`
+
+Accepts a member expression, object property, or class accessor, method, or field. Returns a public property name as a string when the name can be determined from the syntax. Computed keys use [`getStaticValue`](#getstaticvaluenode), so `fs['read' + 'File']` resolves to `'readFile'`. Private names and dynamic keys produce `undefined`.
+
+## `getStaticValue(node)`
+
+Evaluates an `ESTree.Expression` from its syntax and returns `StaticValue | undefined`. A `StaticValue` has a `value` field of type `string | number | bigint | boolean | null | undefined`. A known `undefined` is wrapped as `{ value: undefined }`, as in `void 0`.
+
+The evaluator handles primitive literals, untagged templates with known substitutions, unary `!`, `typeof`, `void`, `+`, `-`, and `~`, and short-circuiting logical and conditional expressions. It also handles primitive arithmetic, string concatenation, bitwise operations, and comparisons. For example, `10 * 1000` returns `{ value: 10000 }`.
+
+BigInt exponentiation and shifts, unsupported operations, operations that would throw, and expressions requiring scope lookup return `undefined`.
+
+## `hasSideEffect(node)`
+
+Returns `true` if evaluating an `ESTree.Expression` may have an effect, throw, or cannot be classified. It returns `false` for expressions known to be safe to evaluate, such as primitive literals and array literals whose elements are safe to evaluate.

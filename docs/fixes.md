@@ -1,0 +1,35 @@
+# Fixes
+
+Pass the Oxlint `Fixer` from a report's fix callback and the current file's `SourceCode` to these helpers. Set `meta.fixable` on the rule that reports the fix. Each helper returns edits as `Fix[]` in source order or `undefined` when it cannot make the requested edit.
+
+## `removeSeparatedItem(fixer, sourceCode, item, separator?)`
+
+Removes an item covered by a complete source `Span` and, if supplied, an adjacent `PunctuatorToken` before or after it. Comments between the item and separator are preserved. The helper returns `undefined` if the item contains a comment or the separator is non-adjacent.
+
+## `removeCommaSeparatedItem(fixer, sourceCode, item, siblings)`
+
+Removes an `ESTree.Node` from a comma-separated list and selects an adjacent comma when needed. Pass the complete parent list as `readonly (ESTree.Node | null)[]` in source order, retaining `null` entries for array holes.
+
+The helper accounts for trailing commas, grouping parentheses, array holes, and surrounding comments. It returns `undefined` when the item is missing from the list, the syntax requires an item, or it cannot identify a safe edit.
+
+## `removeImportSpecifier(fixer, sourceCode, specifier, options?)`
+
+Removes an `ESTree.ImportDeclarationSpecifier` after the rule has determined that the binding can be removed.
+
+```ts
+import { removeImportSpecifier } from 'oxlint-plugin-kit'
+
+context.report({
+  node: specifier,
+  message: 'Remove the unused import binding.',
+  fix: fixer => removeImportSpecifier(fixer, context.sourceCode, specifier),
+})
+```
+
+Removing the sole binding in `import { register } from 'pkg'` produces `import 'pkg'`. When rewriting a runtime import to a side-effect import, the fixer preserves the module literal and import attributes. An `import type` declaration is deleted when its last binding is removed.
+
+The optional `RemoveImportSpecifierOptions` object has one field, `preserveSideEffects?: boolean`, which defaults to `true`. Pass `{ preserveSideEffects: false }` to delete the whole declaration when its last binding is removed.
+
+The helper returns `undefined` if a comment would be lost or if the requested edit cannot preserve module loading under the selected option. With the default settings, this includes removing the final binding from a source-phase or deferred import, as well as edits that leave only inline `type` specifiers or delete a sole inline `type` specifier. Inline type imports can affect emitted module loading depending on the TypeScript configuration.
+
+Fixes for different bindings in the same declaration overlap so each removal considers the remaining bindings. Run `oxlint --fix` again if the first pass reports another binding in that declaration.
