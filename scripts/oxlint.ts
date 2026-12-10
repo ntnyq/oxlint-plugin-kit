@@ -1,7 +1,10 @@
 import type { RuleTester } from 'oxlint/plugins-dev'
-import { unwrapExpression } from '../src/ast.ts'
-import { getDeclarationComments, getDeclarationJsdoc } from '../src/jsdoc.ts'
-import { defineTypedRule } from '../src/rule.ts'
+import { unwrapExpression } from '../src/analysis/ast/nodes.ts'
+import { defineTypedRule } from '../src/rules/define.ts'
+import {
+  getDeclarationComments,
+  getDeclarationJsdoc,
+} from '../src/source-code/jsdoc.ts'
 
 type OxlintRule = Parameters<RuleTester['run']>[1]
 
@@ -48,6 +51,7 @@ export const requireTopLevelJsdoc = defineTypedRule({
     return {
       Program(program) {
         let newline: string | undefined
+
         for (const statement of program.body) {
           const isDefaultExport = statement.type === 'ExportDefaultDeclaration'
           const originalDeclaration =
@@ -97,6 +101,7 @@ export const requireTopLevelJsdoc = defineTypedRule({
 
                 const line = sourceCode.lines[jsdoc.loc.start.line - 1] ?? ''
                 const indentation = line.match(/^\s*/u)?.[0] ?? ''
+
                 newline ??=
                   sourceCode.text.match(/\r\n|[\r\n\u2028\u2029]/u)?.[0] ?? '\n'
                 const content = jsdoc.value.slice(1).trim()
@@ -111,6 +116,7 @@ export const requireTopLevelJsdoc = defineTypedRule({
                 const nextContentColumn = line
                   .slice(jsdoc.loc.end.column)
                   .search(/\S/u)
+
                 if (nextContentColumn !== -1) {
                   end += nextContentColumn
                   replacement += newline + indentation

@@ -2,5 +2,8 @@ import { defineConfig } from 'tsdown'
 
 export default defineConfig({
   dts: true,
-  entry: ['src/index.ts', 'src/vitest-tester.ts'],
+  entry: {
+    index: 'src/index.ts',
+    'vitest-tester': 'src/tester/vitest.ts',
+  },
 })

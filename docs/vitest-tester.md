@@ -1,6 +1,6 @@
 # Testing rules with Vitest
 
-Install `oxlint` and `vitest` as dev dependencies to use the `oxlint-plugin-kit/vitest-tester` entry. It connects Oxlint's built-in `RuleTester` to Vitest without requiring `globals: true`. Test cases use Oxlint's `valid` and `invalid` formats, including `errors`, `output`, and expected suggestions. [Oxlint RuleTester](https://oxc.rs/docs/guide/usage/linter/writing-js-plugins#writing-tests-for-custom-rules)
+Install `oxlint` and a supported Vitest version (`^4.0.0 || ^5.0.0`) as dev dependencies to use the `oxlint-plugin-kit/vitest-tester` entry. It connects Oxlint's built-in `RuleTester` to Vitest without requiring `globals: true`. Test cases use Oxlint's `valid` and `invalid` formats, including `errors`, `output`, and expected suggestions. [Oxlint RuleTester](https://oxc.rs/docs/guide/usage/linter/writing-js-plugins#writing-tests-for-custom-rules)
 
 ## `run(options)`
 

@@ -1,0 +1,67 @@
+import type { ESTree } from '@oxlint/plugins'
+import { expect, it } from 'vitest'
+import { getBinaryValue } from '../../../src/analysis/evaluate/binary'
+import type { StaticValue } from '../../../src/analysis/evaluate/types'
+
+type BinaryCase = [
+  operator: ESTree.BinaryOperator,
+  left: StaticValue['value'],
+  right: StaticValue['value'],
+  expected: StaticValue | undefined,
+]
+
+it.each<BinaryCase>([
+  ['==', '9', 9, { value: true }],
+  ['==', 1n, 1, { value: true }],
+  ['!=', null, undefined, { value: false }],
+  ['===', 1n, 1, { value: false }],
+  ['===', NaN, NaN, { value: false }],
+  ['===', 0, -0, { value: true }],
+  ['!==', true, 1, { value: true }],
+  ['<', '3', 4n, { value: true }],
+  ['<', '3.5', 4n, { value: false }],
+  ['<=', '12', '2', { value: true }],
+  ['<=', undefined, 0, { value: false }],
+  ['>', 1, null, { value: true }],
+  ['>', 9_007_199_254_740_993n, 9_007_199_254_740_992, { value: true }],
+  ['>=', '4', 4n, { value: true }],
+  ['+', undefined, '!', { value: 'undefined!' }],
+  ['+', 'value:', 1n, { value: 'value:1' }],
+  ['+', true, 1, { value: 2 }],
+  ['-', true, null, { value: 1 }],
+  ['*', '3', 4, { value: 12 }],
+  ['/', 1, 0, { value: Infinity }],
+  ['/', 1, -0, { value: -Infinity }],
+  ['%', 7, 4, { value: 3 }],
+  ['%', 1, 0, { value: NaN }],
+  ['**', 2, 3, { value: 8 }],
+  ['<<', 1, 3, { value: 8 }],
+  ['<<', 1, 32, { value: 1 }],
+  ['>>', -8, 2, { value: -2 }],
+  ['>>>', -1, 1, { value: 2_147_483_647 }],
+  ['&', 7, 3, { value: 3 }],
+  ['|', 4, 1, { value: 5 }],
+  ['^', 7, 3, { value: 4 }],
+  ['+', 7n, 3n, { value: 10n }],
+  ['-', 7n, 3n, { value: 4n }],
+  ['*', 7n, 3n, { value: 21n }],
+  ['/', 9n, 2n, { value: 4n }],
+  ['/', -9n, 2n, { value: -4n }],
+  ['%', 7n, 3n, { value: 1n }],
+  ['%', -7n, 3n, { value: -1n }],
+  ['&', 7n, 3n, { value: 3n }],
+  ['|', 4n, 1n, { value: 5n }],
+  ['^', 7n, 3n, { value: 4n }],
+  ['+', 1n, 1, undefined],
+  ['-', 1, 1n, undefined],
+  ['/', 1n, 0n, undefined],
+  ['%', 1n, 0n, undefined],
+  ['**', 2n, -1n, undefined],
+  ['**', 2n, 3n, undefined],
+  ['<<', 1n, 1n, undefined],
+  ['<<', 1n, 65_536n, undefined],
+  ['>>', -8n, 1n, undefined],
+  ['in', 'key', 0, undefined],
+])('evaluates %s with %o and %o', (operator, left, right, expected) => {
+  expect(getBinaryValue(operator, left, right)).toStrictEqual(expected)
+})

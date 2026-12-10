@@ -1,13 +1,30 @@
-/**
- * TypeScript types and utilities for authoring Oxlint plugins and custom rules.
- *
- * @module oxlint-plugin-kit
- */
-export { findAncestor, isNodeOfType, unwrapExpression } from './ast'
-export type { LiteralOf, NodeOfType, NodeType } from './ast'
-export { getDeclarationJsdoc } from './jsdoc'
-export { getStaticPropertyName } from './property'
-export { defineTypedRule, defineTypedRuleFromSchema } from './rule'
+export {
+  findAncestor,
+  isNodeOfType,
+  unwrapExpression,
+} from './analysis/ast/nodes'
+export type { LiteralOf, NodeOfType, NodeType } from './analysis/ast/types'
+export type { StaticValue } from './analysis/evaluate/types'
+export {
+  getImportBinding,
+  getImportReferences,
+} from './analysis/imports/bindings'
+export type { ImportBinding } from './analysis/imports/bindings'
+export {
+  getImportedCallee,
+  getImportedCalleePath,
+  getImportedExpressionPath,
+} from './analysis/imports/paths'
+export type {
+  ImportedCallee,
+  ImportedCalleePath,
+  ImportedExpressionPath,
+} from './analysis/imports/paths'
+export { getStaticPropertyName } from './analysis/property-name'
+export { findReference, findVariable } from './analysis/scope'
+export { hasSideEffect } from './analysis/side-effects'
+export { getStaticValue } from './analysis/evaluate/static-value'
+export { defineTypedRule, defineTypedRuleFromSchema } from './rules/define'
 export type {
   OxlintRuleOptions,
   RuleContext,
@@ -15,31 +32,18 @@ export type {
   RuleMessageIdOf,
   RuleOptionsOf,
   TypedRule,
-} from './rule'
+} from './rules/types'
+export { removeImportSpecifier } from './source-code/import-fixes'
+export type { RemoveImportSpecifierOptions } from './source-code/import-fixes'
+export { getDeclarationJsdoc } from './source-code/jsdoc'
 export {
-  findReference,
-  findVariable,
-  getImportBinding,
-  getImportedCallee,
-  getImportedCalleePath,
-  getImportedExpressionPath,
-  getImportReferences,
-} from './scope'
-export type {
-  ImportBinding,
-  ImportedCallee,
-  ImportedCalleePath,
-  ImportedExpressionPath,
-} from './scope'
+  removeCommaSeparatedItem,
+  removeSeparatedItem,
+} from './source-code/list-fixes'
 export {
   getFunctionHeadLocation,
   getLintDirectives,
   getParenthesizedRange,
-  removeCommaSeparatedItem,
-  removeImportSpecifier,
-  removeSeparatedItem,
-} from './source-code'
-export type { LintDirective, RemoveImportSpecifierOptions } from './source-code'
-export { getStaticValue, hasSideEffect } from './static-value'
-export type { StaticValue } from './static-value'
-export { isComment, isPunctuator } from './tokens'
+} from './source-code/queries'
+export type { LintDirective } from './source-code/queries'
+export { isComment, isPunctuator } from './source-code/tokens'

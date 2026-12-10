@@ -69,6 +69,7 @@ it.each([
     const before = spawnSync(process.execPath, [tscPath, '-p', tsconfigPath], {
       encoding: 'utf8',
     })
+
     expect({
       status: before.status,
       output: before.stdout + before.stderr,
@@ -82,6 +83,7 @@ it.each([
       [oxlintPath, '-c', lintConfigPath, '--fix', '--format=json', sourcePath],
       { encoding: 'utf8' },
     )
+
     expect(lint.status).toBe(1)
     expect(JSON.parse(lint.stdout)).toMatchObject({
       diagnostics: [
@@ -97,6 +99,7 @@ it.each([
     const after = spawnSync(process.execPath, [tscPath, '-p', tsconfigPath], {
       encoding: 'utf8',
     })
+
     expect({
       status: after.status,
       output: after.stdout + after.stderr,
@@ -163,6 +166,7 @@ it('loads an import fixer plugin and writes a side-effect import', async () => {
 
     const args = [oxlintPath, '-c', lintConfigPath, '--format=json', sourcePath]
     const before = spawnSync(process.execPath, args, { encoding: 'utf8' })
+
     expect({ status: before.status, stderr: before.stderr }).toEqual({
       status: 1,
       stderr: '',
@@ -184,6 +188,7 @@ it('loads an import fixer plugin and writes a side-effect import', async () => {
     const firstPass = spawnSync(process.execPath, fixArgs, {
       encoding: 'utf8',
     })
+
     expect({ status: firstPass.status, stderr: firstPass.stderr }).toEqual({
       status: 1,
       stderr: '',
@@ -196,6 +201,7 @@ it('loads an import fixer plugin and writes a side-effect import', async () => {
     const fixed = spawnSync(process.execPath, fixArgs, {
       encoding: 'utf8',
     })
+
     expect({
       status: fixed.status,
       stderr: fixed.stderr,
