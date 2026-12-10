@@ -49,6 +49,10 @@ io.readFile('a.txt')
 read('a.txt')
 ```
 
-In a `CallExpression` visitor, `getImportedCalleePath(context.sourceCode, node)` returns `{ source: 'node:fs', path: ['promises', 'readFile'] }` for all three calls. It traces scope-resolved `const` aliases declared before their use, including nested object destructuring with static keys.
+In a `CallExpression` visitor, `getImportedCalleePath(context.sourceCode, node)` returns `{ source: 'node:fs', path: ['promises', 'readFile'] }` for all three calls. It traces scope-resolved `const` aliases declared before their use, including nested object destructuring and computed keys with known `const` values.
 
 The helper returns `undefined` for unresolved or ambiguous bindings, type-only or source-phase imports, dynamic keys, mutable aliases, and bindings traced through array patterns, defaults, or rest properties. The result describes the syntax in the current file. Runtime property changes and re-exports in other files are outside the analysis.
+
+## `getImportedExpressionPath(sourceCode, expression)`
+
+Applies the same tracing to any `ESTree.Expression`. Pass an initializer such as `api.run` in `const handler = api.run`, an argument such as `api.run` in `register(api.run)`, or an expression in an export. The result is an `ImportedExpressionPath | undefined`. A reference to the namespace object itself has an empty path, as in `{ source: 'pkg', path: [] }` for `api` after `import * as api from 'pkg'`.

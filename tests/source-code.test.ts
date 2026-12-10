@@ -6,6 +6,7 @@ import {
   getDeclarationJsdoc,
   getFunctionHeadLocation,
   getLintDirectives,
+  getParenthesizedRange,
   isComment,
   isPunctuator,
   removeCommaSeparatedItem,
@@ -212,6 +213,9 @@ run({
         ArrayExpression(node) {
           check(node.elements)
         },
+        SequenceExpression(node) {
+          check(node.expressions)
+        },
         ArrowFunctionExpression(node) {
           check(node.params)
         },
@@ -249,6 +253,21 @@ run({
     { code: 'fn(first,target,last)', output: 'fn(first,last)', errors: 1 },
     { code: 'fn(first,target,)', output: 'fn(first,)', errors: 1 },
     { code: 'fn((target))', output: 'fn()', errors: 1 },
+    {
+      code: 'const value = ((target), keep)',
+      output: 'const value = ( keep)',
+      errors: 1,
+    },
+    {
+      code: 'const value = (keep, (target))',
+      output: 'const value = (keep )',
+      errors: 1,
+    },
+    {
+      code: 'const value = ((/* keep */ target), keep)',
+      output: null,
+      errors: 1,
+    },
     { code: 'fn((/* keep */ target))', output: null, errors: 1 },
     { code: 'fn(target + /* keep */ 1,other)', output: null, errors: 1 },
     { code: '[,target]', output: '[,]', errors: 1 },
@@ -369,18 +388,39 @@ run({
     },
     {
       code: "import target from 'pkg'",
-      output: '',
+      output: 'export {};',
       settings: { removeSideEffects: true },
       errors: 1,
     },
     {
       code: "import type { target } from 'pkg'",
-      output: '',
+      output: 'export {};',
       errors: 1,
     },
     {
       code: "run()\nimport type { target } from 'pkg'\n[0].map(run)",
-      output: 'run()\n;\n[0].map(run)',
+      output: 'run()\nexport {};\n[0].map(run)',
+      errors: 1,
+    },
+    {
+      code: "export {}; run()\nimport type { target } from 'pkg'\n[0].map(run)",
+      output: 'export {}; run()\n;\n[0].map(run)',
+      errors: 1,
+    },
+    {
+      code: "import type { target } from 'pkg'\nimport type Other from 'other'",
+      output: "\nimport type Other from 'other'",
+      errors: 1,
+    },
+    {
+      code: "import type { target } from 'pkg'\nexport type Other = string",
+      output: '\nexport type Other = string',
+      errors: 1,
+    },
+    {
+      filename: 'global.d.ts',
+      code: "import type { target } from 'pkg'\nexport as namespace Library",
+      output: 'export {};\nexport as namespace Library',
       errors: 1,
     },
     {
@@ -409,6 +449,21 @@ run({
       errors: 1,
     },
     {
+      code: "// @ts-expect-error Missing declaration\n\nimport type { target } from 'missing'\nexport {};",
+      output: null,
+      errors: 1,
+    },
+    {
+      code: "/** @ts-ignore */\n// Keep the import when this directive targets it.\nimport type { target } from 'missing'",
+      output: null,
+      errors: 1,
+    },
+    {
+      code: "// This comment mentions @ts-expect-error.\nimport type { target } from 'pkg'",
+      output: '// This comment mentions @ts-expect-error.\nexport {};',
+      errors: 1,
+    },
+    {
       code: "import source target from './module.wasm';",
       output: null,
       errors: 1,
@@ -417,6 +472,56 @@ run({
       code: "import defer * as target from 'pkg';",
       output: null,
       errors: 1,
+    },
+  ],
+})
+
+run({
+  name: 'remove-imports-preserves-module-status',
+  rule: defineTypedRule({
+    meta: { fixable: 'code' },
+    create({ sourceCode, report }) {
+      return {
+        Program(node) {
+          assert.equal(node.sourceType, 'module')
+          assert.ok(
+            node.body.every(
+              statement =>
+                statement.type !== 'ExpressionStatement' ||
+                statement.directive !== 'use client',
+            ),
+          )
+        },
+        ImportDeclaration(node) {
+          for (const specifier of node.specifiers) {
+            report({
+              node: specifier,
+              message: 'Remove this import.',
+              fix: fixer => removeImportSpecifier(fixer, sourceCode, specifier),
+            })
+          }
+        },
+      }
+    },
+  }),
+  config: {
+    languageOptions: {
+      sourceType: 'unambiguous',
+      parserOptions: { lang: 'ts' },
+    },
+    recursive: true,
+  },
+  valid: ['export {};\nconst local = 1'],
+  invalid: [
+    {
+      code: "import type A from 'a'\nimport type B from 'b'\nconst local = 1",
+      output: '\nexport {};\nconst local = 1',
+      errors: 2,
+    },
+    {
+      code: "'use strict';\nimport type A from 'a'\nimport type B from 'b'\n'use client';\nexport {};",
+      output: "'use strict';\n\n;\n'use client';\nexport {};",
+      errors: 2,
     },
   ],
 })
@@ -471,4 +576,70 @@ run({
     { code: 'fn(target)', output: 'fn()', errors: 1 },
     { code: 'fn(target + /* keep */ 1, other)', output: null, errors: 1 },
   ],
+})
+
+run({
+  name: 'grouping-parentheses',
+  rule: defineTypedRule({
+    create({ settings, sourceCode }) {
+      const ranges: string[] = []
+      return {
+        Identifier(node) {
+          if (node.name === 'target') {
+            const [start, end] = getParenthesizedRange(sourceCode, node)
+            ranges.push(sourceCode.text.slice(start, end))
+          }
+        },
+        'Program:exit'() {
+          assert.deepEqual(ranges, settings['ranges'])
+        },
+      }
+    },
+  }),
+  config: { languageOptions: { parserOptions: { lang: 'ts' } } },
+  valid: [
+    {
+      code: `
+        target;
+        (target);
+        fn(target);
+        fn(((/* keep */ target)));
+        new Box((target));
+        new (target);
+        import((target));
+        if (target) fn()
+        while ((target)) fn()
+        do fn(); while (((target)));
+        switch ((target)) {}
+        try {} catch (target) {}
+        const arrow = (target) => (target);
+        const seq = ((target), (target));
+        (target as number);
+        ((target))?.method();
+      `,
+      settings: {
+        ranges: [
+          'target',
+          '(target)',
+          'target',
+          '((/* keep */ target))',
+          '(target)',
+          '(target)',
+          '(target)',
+          'target',
+          '(target)',
+          '((target))',
+          '(target)',
+          'target',
+          'target',
+          '(target)',
+          '(target)',
+          '(target)',
+          'target',
+          '((target))',
+        ],
+      },
+    },
+  ],
+  invalid: [],
 })

@@ -563,3 +563,134 @@ it('narrows nodes by discriminant and literals by value type', () => {
   expectTypeOf<LiteralOf<'theme'>['value']>().toEqualTypeOf<'theme'>()
   expect(isNodeOfType(undefined, 'Program')).toBe(false)
 })
+
+run({
+  name: 'scope-aware-static-evaluation',
+  rule: defineTypedRule({
+    create({ settings, sourceCode }) {
+      const values: unknown[] = []
+      const properties: unknown[] = []
+      return {
+        ExpressionStatement({ expression }) {
+          if (expression.type === 'MemberExpression') {
+            properties.push(
+              getStaticPropertyName(expression, sourceCode) ?? null,
+            )
+            assert.equal(getStaticPropertyName(expression), undefined)
+            return
+          }
+          values.push(getStaticValue(expression, sourceCode) ?? null)
+          assert.equal(getStaticValue(expression), undefined)
+        },
+        'Program:exit'() {
+          assert.deepEqual(values, settings['values'])
+          assert.deepEqual(properties, settings['properties'])
+        },
+      }
+    },
+  }),
+  config: { languageOptions: { parserOptions: { lang: 'ts' } } },
+  valid: [
+    {
+      code: `
+        import { unknown } from 'pkg'
+        const prefix = 'r', key = prefix + 'un'
+        const suffix = key as string
+        const answer = true ? \`\${suffix}!\` : unknown
+        answer;
+        api[key];
+        { const key = -1; api[key] }
+        const shadow = (key) => { api[key] }
+        const missing = void 0
+        missing === (void 0);
+        let mutable = 1
+        mutable;
+        future;
+        const future = 'future'
+        const a = b, b = a
+        b;
+        unknown;
+        const reassigned = 'before'
+        reassigned += '!';
+        reassigned;
+        const { key: destructured } = { key: 'run' }
+        destructured;
+        function hoisted() { key; }
+        switch (unknown) {
+          case 0: const branch = 'only in case 0'; break
+          case 1: branch;
+        }
+      `,
+      settings: {
+        values: [
+          { value: 'run!' },
+          { value: true },
+          ...Array.from({ length: 9 }, () => null),
+        ],
+        properties: ['run', '-1', null],
+      },
+    },
+  ],
+  invalid: [],
+})
+
+run({
+  name: 'static helpers as array callbacks',
+  rule: defineTypedRule({
+    create() {
+      return {
+        ArrayExpression(node) {
+          const members = node.elements.filter(element =>
+            isNodeOfType(element, 'MemberExpression'),
+          )
+          assert.deepEqual(members.map(getStaticPropertyName), [
+            'first',
+            undefined,
+          ])
+          const keys = members.flatMap(member =>
+            member.computed ? [member.property] : [],
+          )
+          assert.deepEqual(keys.map(getStaticValue), [
+            { value: 'first' },
+            undefined,
+          ])
+        },
+      }
+    },
+  }),
+  valid: ["const key = 'second'; [object['first'], object[key]]"],
+  invalid: [],
+})
+
+run({
+  name: 'scoped evaluation limits',
+  rule: defineTypedRule({
+    create({ sourceCode }) {
+      return {
+        ExpressionStatement({ expression }) {
+          assert.equal(getStaticValue(expression, sourceCode), undefined)
+        },
+      }
+    },
+  }),
+  valid: [
+    "const v0 = 'a';" +
+      Array.from(
+        { length: 30 },
+        (_, i) => `const v${i + 1} = v${i} + v${i};`,
+      ).join('') +
+      'v30;',
+    'const v0 = 2n;' +
+      Array.from(
+        { length: 20 },
+        (_, i) => `const v${i + 1} = v${i} * v${i};`,
+      ).join('') +
+      'v20;',
+    'const v0 = 1;' +
+      Array.from({ length: 3000 }, (_, i) => `const v${i + 1} = v${i};`).join(
+        '',
+      ) +
+      'v3000;',
+  ],
+  invalid: [],
+})

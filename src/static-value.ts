@@ -1,5 +1,7 @@
-import type { ESTree } from '@oxlint/plugins'
+import type { ESTree, SourceCode } from '@oxlint/plugins'
+import type { NodeOfType } from './ast'
 import { unwrapExpression } from './ast'
+import { findReference, getEarlierConstDefinition } from './scope-reference'
 
 /**
  * The result of successfully evaluating an expression to a JavaScript primitive.
@@ -10,6 +12,23 @@ export interface StaticValue {
    */
   value: string | number | bigint | boolean | null | undefined
 }
+
+/**
+ * Work left in a scoped evaluation, including visits to const initializers.
+ */
+interface ScopedEvaluation {
+  remaining: number
+  resolveIdentifier(
+    identifier: NodeOfType<'Identifier'>,
+  ): StaticValue | undefined
+}
+
+/**
+ * Const aliases can amplify work and result sizes far beyond the source text.
+ */
+const MAX_SCOPED_STEPS = 1024
+const MAX_SCOPED_STRING_LENGTH = 1_000_000
+const SCOPED_BIGINT_LIMIT = 1n << 65_536n
 
 /**
  * Evaluates BigInt arithmetic and bitwise operators with bounded result sizes.
@@ -125,10 +144,10 @@ function getBinaryValue(
 }
 
 /**
- * Evaluates primitive literals, templates, supported unary and binary operations, and
- * short-circuit expressions using syntax alone.
+ * Evaluates supported primitive expressions, optionally following earlier const initializers.
  *
  * @param node - The AST expression to evaluate.
+ * @param [sourceCode] - The current file's source code with scope access.
  * @returns An object containing the known primitive value, or `undefined`
  *   when the expression cannot be evaluated statically.
  *
@@ -140,10 +159,114 @@ function getBinaryValue(
  */
 export function getStaticValue(
   node: ESTree.Expression,
+  sourceCode: Pick<SourceCode, 'getScope'> | undefined,
+): StaticValue | undefined
+
+export function getStaticValue(node: ESTree.Expression): StaticValue | undefined
+
+export function getStaticValue(
+  node: ESTree.Expression,
+  sourceCode: Pick<SourceCode, 'getScope'> | undefined = undefined,
+): StaticValue | undefined {
+  if (typeof sourceCode?.getScope !== 'function') {
+    return evaluate(node)
+  }
+
+  const scopeSource = sourceCode
+  const values = new Map<ESTree.Expression, StaticValue | undefined>()
+  const evaluation: ScopedEvaluation = {
+    remaining: MAX_SCOPED_STEPS,
+    resolveIdentifier,
+  }
+  function resolveIdentifier(
+    identifier: NodeOfType<'Identifier'>,
+  ): StaticValue | undefined {
+    const reference = findReference(scopeSource, identifier)
+    const definition = getEarlierConstDefinition(
+      reference?.resolved,
+      identifier,
+    )
+    if (
+      !definition ||
+      definition.declarator.id !== definition.name ||
+      !isWithinInitializedRegion(definition.declarator, identifier)
+    ) {
+      return undefined
+    }
+    if (!values.has(definition.init)) {
+      values.set(definition.init, evaluate(definition.init, evaluation))
+    }
+    return values.get(definition.init)
+  }
+
+  return evaluate(node, evaluation)
+}
+
+/**
+ * Requires the reference to run in the declaration's enclosing region.
+ * Hoisted functions can be called before a later const is initialized.
+ */
+function isWithinInitializedRegion(
+  declarator: ESTree.VariableDeclarator,
+  identifier: NodeOfType<'Identifier'>,
+): boolean {
+  let region = declarator.parent.parent
+  if (region?.type === 'ExportNamedDeclaration') {
+    region = region.parent
+  }
+  for (
+    let parent: ESTree.Node | null = identifier.parent;
+    parent;
+    parent = parent.parent
+  ) {
+    if (parent === region) {
+      return true
+    }
+    if (
+      parent.type === 'FunctionDeclaration' ||
+      parent.type === 'WithStatement'
+    ) {
+      return false
+    }
+  }
+  return false
+}
+
+/**
+ * Evaluates primitive syntax with an optional identifier resolver.
+ */
+function evaluate(
+  node: ESTree.Expression,
+  evaluation?: ScopedEvaluation,
+): StaticValue | undefined {
+  if (evaluation && evaluation.remaining-- <= 0) {
+    return undefined
+  }
+  const result = evaluateExpression(node, evaluation)
+  const value = result?.value
+  if (
+    evaluation &&
+    ((typeof value === 'string' && value.length > MAX_SCOPED_STRING_LENGTH) ||
+      (typeof value === 'bigint' &&
+        (value >= SCOPED_BIGINT_LIMIT || value <= -SCOPED_BIGINT_LIMIT)))
+  ) {
+    return undefined
+  }
+  return result
+}
+
+/**
+ * Evaluates one node, keeping recursive calls inside the scoped work limit.
+ */
+function evaluateExpression(
+  node: ESTree.Expression,
+  evaluation?: ScopedEvaluation,
 ): StaticValue | undefined {
   const expression = unwrapExpression(node)
 
   switch (expression.type) {
+    case 'Identifier':
+      return evaluation?.resolveIdentifier(expression)
     case 'Literal':
       return 'regex' in expression ? undefined : { value: expression.value }
     case 'TemplateLiteral': {
@@ -156,17 +279,20 @@ export function getStaticValue(
 
         const substitution = expression.expressions[index]
         if (substitution) {
-          const result = getStaticValue(substitution)
+          const result = evaluate(substitution, evaluation)
           if (!result) {
             return undefined
           }
           text += String(result.value)
         }
+        if (evaluation && text.length > MAX_SCOPED_STRING_LENGTH) {
+          return undefined
+        }
       }
       return { value: text }
     }
     case 'UnaryExpression': {
-      const result = getStaticValue(expression.argument)
+      const result = evaluate(expression.argument, evaluation)
       if (!result) {
         return undefined
       }
@@ -197,8 +323,8 @@ export function getStaticValue(
       ) {
         return undefined
       }
-      const left = getStaticValue(expression.left)
-      const right = getStaticValue(expression.right)
+      const left = evaluate(expression.left, evaluation)
+      const right = evaluate(expression.right, evaluation)
       return (
         left &&
         right &&
@@ -206,25 +332,28 @@ export function getStaticValue(
       )
     }
     case 'LogicalExpression': {
-      const left = getStaticValue(expression.left)
+      const left = evaluate(expression.left, evaluation)
       if (!left) {
         return undefined
       }
       switch (expression.operator) {
         case '&&':
-          return left.value ? getStaticValue(expression.right) : left
+          return left.value ? evaluate(expression.right, evaluation) : left
         case '||':
-          return left.value ? left : getStaticValue(expression.right)
+          return left.value ? left : evaluate(expression.right, evaluation)
         case '??':
-          return left.value == null ? getStaticValue(expression.right) : left
+          return left.value == null
+            ? evaluate(expression.right, evaluation)
+            : left
       }
     }
     case 'ConditionalExpression': {
-      const test = getStaticValue(expression.test)
+      const test = evaluate(expression.test, evaluation)
       return (
         test &&
-        getStaticValue(
+        evaluate(
           test.value ? expression.consequent : expression.alternate,
+          evaluation,
         )
       )
     }

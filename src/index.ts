@@ -7,7 +7,7 @@ export { findAncestor, isNodeOfType, unwrapExpression } from './ast'
 export type { LiteralOf, NodeOfType, NodeType } from './ast'
 export { getDeclarationJsdoc } from './jsdoc'
 export { getStaticPropertyName } from './property'
-export { defineTypedRule } from './rule'
+export { defineTypedRule, defineTypedRuleFromSchema } from './rule'
 export type {
   OxlintRuleOptions,
   RuleContext,
@@ -22,12 +22,19 @@ export {
   getImportBinding,
   getImportedCallee,
   getImportedCalleePath,
+  getImportedExpressionPath,
   getImportReferences,
 } from './scope'
-export type { ImportBinding, ImportedCallee, ImportedCalleePath } from './scope'
+export type {
+  ImportBinding,
+  ImportedCallee,
+  ImportedCalleePath,
+  ImportedExpressionPath,
+} from './scope'
 export {
   getFunctionHeadLocation,
   getLintDirectives,
+  getParenthesizedRange,
   removeCommaSeparatedItem,
   removeImportSpecifier,
   removeSeparatedItem,

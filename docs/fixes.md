@@ -26,10 +26,10 @@ context.report({
 })
 ```
 
-Removing the sole binding in `import { register } from 'pkg'` produces `import 'pkg'`. When rewriting a runtime import to a side-effect import, the fixer preserves the module literal and import attributes. An `import type` declaration is deleted when its last binding is removed.
+Removing the sole binding in `import { register } from 'pkg'` produces `import 'pkg'`. When rewriting a runtime import to a side-effect import, the fixer preserves the module literal and import attributes. Removing the last binding in an `import type` deletes the declaration. If this would remove the file's last top-level import or export, the fixer leaves `export {};` to preserve module scope.
 
 The optional `RemoveImportSpecifierOptions` object has one field, `preserveSideEffects?: boolean`, which defaults to `true`. Pass `{ preserveSideEffects: false }` to delete the whole declaration when its last binding is removed.
 
-The helper returns `undefined` if a comment would be lost or if the requested edit cannot preserve module loading under the selected option. With the default settings, this includes removing the final binding from a source-phase or deferred import, as well as edits that leave only inline `type` specifiers or delete a sole inline `type` specifier. Inline type imports can affect emitted module loading depending on the TypeScript configuration.
+The helper returns `undefined` if a comment would be lost, if deleting an import could change what a preceding TypeScript suppression applies to, or if the requested edit cannot preserve module loading under the selected option. With the default settings, this includes removing the final binding from a source-phase or deferred import, as well as edits that leave only inline `type` specifiers or delete a sole inline `type` specifier. Inline type imports can affect emitted module loading depending on the TypeScript configuration.
 
-Fixes for different bindings in the same declaration overlap so each removal considers the remaining bindings. Run `oxlint --fix` again if the first pass reports another binding in that declaration.
+Fixes can overlap when multiple bindings in one declaration or multiple module markers are being removed. Later passes see which bindings and declarations remain.

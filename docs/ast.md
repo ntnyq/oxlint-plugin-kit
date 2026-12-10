@@ -38,17 +38,19 @@ Walks up from the parent of an `ESTree.Node` and returns the nearest ancestor wi
 
 Accepts an `ESTree.Node` and removes enclosing parentheses and TypeScript wrappers such as assertions, non-null assertions, instantiation expressions, and `satisfies` expressions. It preserves optional chains and keeps the input type for nodes without supported wrappers.
 
-## `getStaticPropertyName(node)`
+## `getStaticPropertyName(node, sourceCode?)`
 
-Accepts a member expression, object property, or class accessor, method, or field. Returns a public property name as a string when the name can be determined from the syntax. Computed keys use [`getStaticValue`](#getstaticvaluenode), so `fs['read' + 'File']` resolves to `'readFile'`. Private names and dynamic keys produce `undefined`.
+Accepts a member expression, object property, or class accessor, method, or field. Returns a public property name as a string. Computed keys use `getStaticValue`, so `fs['read' + 'File']` resolves to `'readFile'`. Pass `context.sourceCode` to resolve `fs[key]` when `key` has a known value. Private names and dynamic keys produce `undefined`.
 
-## `getStaticValue(node)`
+## `getStaticValue(node, sourceCode?)`
 
 Evaluates an `ESTree.Expression` from its syntax and returns `StaticValue | undefined`. A `StaticValue` has a `value` field of type `string | number | bigint | boolean | null | undefined`. A known `undefined` is wrapped as `{ value: undefined }`, as in `void 0`.
 
 The evaluator handles primitive literals, untagged templates with known substitutions, unary `!`, `typeof`, `void`, `+`, `-`, and `~`, and short-circuiting logical and conditional expressions. It also handles primitive arithmetic, string concatenation, bitwise operations, and comparisons. For example, `10 * 1000` returns `{ value: 10000 }`.
 
-BigInt exponentiation and shifts, unsupported operations, operations that would throw, and expressions requiring scope lookup return `undefined`.
+Pass `context.sourceCode` to follow simple `const` bindings with a known initializer. The evaluator checks the actual binding, declaration order, and writes. Destructured bindings, uses in a different `switch` case, and uses across a hoisted function boundary are outside this analysis. Scoped evaluation returns `undefined` for excessive work or result sizes. With one argument, evaluation uses syntax alone.
+
+BigInt exponentiation and shifts, unsupported operations, and operations that would throw return `undefined`.
 
 ## `hasSideEffect(node)`
 

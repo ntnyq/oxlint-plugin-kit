@@ -12,6 +12,8 @@
 
 Required options tuple entries need values in `meta.defaultOptions`, and nonempty defaults need a `meta.schema`. Oxlint applies defaults and validates user options against that schema. Read file-specific values such as `context.options` and `context.sourceCode` in `create`, a `createOnce` hook, or a visitor.
 
+The direct and curried forms infer interpolation keys from literal messages. A message like `'Unexpected {{ name }}.'` requires `data: { name: ... }` when reported by ID, including in suggestions. Rules using explicit message IDs or widened strings keep Oxlint's usual `data` type.
+
 ```ts
 import { defineTypedRule } from 'oxlint-plugin-kit'
 
@@ -46,6 +48,44 @@ export const noDebugger = defineTypedRule<Options, MessageId>({
           context.report({
             node,
             messageId: 'unexpectedDebugger',
+          })
+        }
+      },
+    }
+  },
+})
+```
+
+## `defineTypedRuleFromSchema(rule)`
+
+Infers `context.options` and Vitest test options from a literal positional `meta.schema` array. Supply a default for each option. Object properties listed in `required` become required fields. The helper supports primitives, primitive enums, objects with declared properties, and arrays with a single item schema. Use an explicit options tuple with `defineTypedRule` for schemas that use references, composition keywords, or tuple-valued `items`. Oxlint still performs runtime validation for constraints such as numeric limits and regular expression patterns.
+
+```ts
+import { defineTypedRuleFromSchema } from 'oxlint-plugin-kit'
+
+export const noDebugger = defineTypedRuleFromSchema({
+  meta: {
+    schema: [
+      {
+        type: 'boolean',
+      },
+    ],
+    defaultOptions: [true],
+    messages: {
+      unexpected: 'Unexpected {{ statement }}.',
+    },
+  },
+  create(context) {
+    const [enabled] = context.options
+    return {
+      DebuggerStatement(node) {
+        if (enabled) {
+          context.report({
+            node,
+            messageId: 'unexpected',
+            data: {
+              statement: 'debugger',
+            },
           })
         }
       },

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import type { ESTree } from '@oxlint/plugins'
 import { expectTypeOf } from 'vitest'
-import type { ImportedCalleePath } from '../src'
+import type { ImportedCalleePath, ImportedExpressionPath } from '../src'
 import {
   defineTypedRule,
   findReference,
@@ -9,6 +9,7 @@ import {
   getImportBinding,
   getImportedCallee,
   getImportedCalleePath,
+  getImportedExpressionPath,
   getImportReferences,
 } from '../src'
 import { run } from '../src/vitest-tester'
@@ -132,17 +133,18 @@ run({
         import client from 'pkg'
         import { 'quoted-name' as quoted } from 'pkg'
         const alias = fs
-        const { ['read' + 'File']: read } = alias.promises
+        const key = 'read' + 'File', branch = 'promises'
+        const { [key]: read } = alias[branch]
         const { promises: { readFile: nested } } = fs
         const readAgain = read
         fs.promises.readFile()
-        io?.['read' + 'File']?.()
+        io?.[key]?.()
         readAgain()
         nested()
         new client.Client()
         quoted()
         fs()
-        fs[key]()
+        fs[dynamic]()
         function shadow(readAgain) { readAgain() }
       `,
       settings: {
@@ -248,6 +250,74 @@ run({
     Shape()
     function example(fs: any, read: any) { fs.create(); read() }
     wasm()
+  `,
+  ],
+  invalid: [],
+})
+
+run({
+  name: 'imported-expression-paths',
+  rule: defineTypedRule({
+    create({ sourceCode }) {
+      const paths: (ImportedExpressionPath | null)[] = []
+      function collect(expression: ESTree.Expression) {
+        paths.push(getImportedExpressionPath(sourceCode, expression) ?? null)
+      }
+      return {
+        VariableDeclarator(node) {
+          if (
+            node.id.type === 'Identifier' &&
+            node.id.name === 'handler' &&
+            node.init
+          ) {
+            collect(node.init)
+          }
+        },
+        CallExpression(node) {
+          if (
+            node.callee.type === 'Identifier' &&
+            node.callee.name === 'register'
+          ) {
+            for (const arg of node.arguments) {
+              if (arg.type !== 'SpreadElement') {
+                collect(arg)
+              }
+            }
+          }
+        },
+        ExportDefaultDeclaration(node) {
+          if (node.declaration.type === 'ChainExpression') {
+            collect(node.declaration)
+          }
+        },
+        'Program:exit'() {
+          assert.deepEqual(paths, [
+            { source: 'pkg', path: ['run'] },
+            { source: 'pkg', path: ['run'] },
+            { source: 'pkg', path: ['run'] },
+            { source: 'pkg', path: [] },
+            { source: 'pkg', path: ['default'] },
+            null,
+            null,
+            null,
+            { source: 'pkg', path: ['run'] },
+          ])
+        },
+      }
+    },
+  }),
+  config: { languageOptions: { parserOptions: { lang: 'ts' } } },
+  valid: [
+    `
+    import * as api from 'pkg'
+    import service from 'pkg'
+    import type { Shape } from 'types'
+    import source wasm from './module.wasm'
+    const key = 'run'
+    const handler = api[key] as unknown
+    register(handler, api.run, api, service, Shape, wasm)
+    { const api = { run: () => {} }; register(api.run) }
+    export default api?.[key]
   `,
   ],
   invalid: [],

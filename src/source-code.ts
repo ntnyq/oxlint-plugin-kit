@@ -7,7 +7,7 @@ import type {
   SourceCode,
   Span,
 } from '@oxlint/plugins'
-import { isPunctuator } from './tokens'
+import { isComment, isPunctuator } from './tokens'
 
 /**
  * Checks for the opening parenthesis of a potential parameter list.
@@ -136,20 +136,45 @@ export function removeSeparatedItem(
 }
 
 /**
- * Restores grouping parentheses that Oxlint omits from the span of an item in
- * a call or array. The closing list delimiter belongs to the parent.
+ * Gets the source range including any enclosing grouping parentheses.
  *
  * @param sourceCode - The current file's source code with token access.
- * @param item - The original item from the parent list.
- * @returns The complete item span, including any enclosing grouping tokens.
+ * @param node - The AST node to locate.
+ * @returns The original range extended over grouping parentheses. It excludes
+ *   parentheses required by the surrounding syntax, such as a call's delimiters.
+ *
+ * @example
+ * ```ts
+ * // Inside a CallExpression visitor for fn(((value))).
+ * const argument = node.arguments[0]
+ * if (argument) {
+ *   const [start, end] = getParenthesizedRange(context.sourceCode, argument)
+ *   context.sourceCode.text.slice(start, end) // '((value))'
+ * }
+ * ```
  */
-function getListItemSpan(sourceCode: FixSourceCode, item: ESTree.Node): Span {
+export function getParenthesizedRange(
+  sourceCode: Pick<SourceCode, 'getTokenBefore' | 'getTokenAfter'>,
+  node: ESTree.Node,
+): Span['range'] {
+  return getParenthesizedSpan(sourceCode, node).range
+}
+
+/**
+ * Restores grouping parentheses omitted from a node's span.
+ */
+function getParenthesizedSpan(
+  sourceCode: Pick<SourceCode, 'getTokenBefore' | 'getTokenAfter'>,
+  node: ESTree.Node,
+): Span {
+  let item = node
+  while (item.parent?.type === 'ParenthesizedExpression') {
+    item = item.parent
+  }
   const parent = item.parent
   if (
-    parent?.type !== 'ArrayExpression' &&
-    parent?.type !== 'ArrayPattern' &&
-    parent?.type !== 'CallExpression' &&
-    parent?.type !== 'NewExpression'
+    !parent ||
+    ('params' in parent && parent.params.some(param => param === item))
   ) {
     return item
   }
@@ -160,18 +185,49 @@ function getListItemSpan(sourceCode: FixSourceCode, item: ESTree.Node): Span {
   while (
     isPunctuator(before, '(') &&
     isPunctuator(after, ')') &&
-    after.range[1] < parent.range[1]
+    before.range[0] >= parent.range[0] &&
+    after.range[1] <= parent.range[1] &&
+    !isParentDelimiter(parent, item, after, sourceCode, before)
   ) {
-    span = {
-      start: before.range[0],
-      end: after.range[1],
-      range: [before.range[0], after.range[1]],
-      loc: { start: before.loc.start, end: after.loc.end },
-    }
+    span = getTokenSpan(before, after)
     before = sourceCode.getTokenBefore(before)
     after = sourceCode.getTokenAfter(after)
   }
   return span
+}
+
+/**
+ * Recognizes parentheses owned by a surrounding statement or argument list.
+ */
+function isParentDelimiter(
+  parent: ESTree.Node,
+  item: ESTree.Node,
+  close: PunctuatorToken,
+  sourceCode: Pick<SourceCode, 'getTokenBefore'>,
+  open: PunctuatorToken,
+): boolean {
+  switch (parent.type) {
+    case 'CallExpression':
+    case 'NewExpression':
+      return parent.callee !== item && close.range[1] === parent.range[1]
+    case 'ImportExpression':
+      return close.range[1] === parent.range[1]
+    case 'IfStatement':
+      return sourceCode.getTokenBefore(open)?.value === 'if'
+    case 'WhileStatement':
+    case 'DoWhileStatement':
+      return sourceCode.getTokenBefore(open)?.value === 'while'
+    case 'SwitchStatement':
+      return sourceCode.getTokenBefore(open)?.value === 'switch'
+    case 'WithStatement':
+      return sourceCode.getTokenBefore(open)?.value === 'with'
+    case 'CatchClause':
+      return sourceCode.getTokenBefore(open)?.value === 'catch'
+    case 'TSImportType':
+      return sourceCode.getTokenBefore(open)?.value === 'import'
+    default:
+      return false
+  }
 }
 
 /**
@@ -248,7 +304,7 @@ export function removeCommaSeparatedItem(
   }
 
   const next = siblings[index + 1]
-  const span = getListItemSpan(sourceCode, item)
+  const span = getParenthesizedSpan(sourceCode, item)
   const after = sourceCode.getTokenAfter(span)
   const parent = item.parent
   if (
@@ -350,9 +406,90 @@ function removeImportDeclaration(
   sourceCode: FixSourceCode,
   declaration: ESTree.ImportDeclaration,
 ): Fix[] | undefined {
-  if (sourceCode.getCommentsInside(declaration).length > 0) {
+  if (
+    sourceCode.getCommentsInside(declaration).length > 0 ||
+    hasTypeScriptSuppression(sourceCode, declaration)
+  ) {
     return undefined
   }
+
+  let otherImport: ESTree.ImportDeclaration | undefined
+  const program = declaration.parent
+  if (program.type === 'Program' && program.sourceType === 'module') {
+    for (const statement of program.body) {
+      if (statement === declaration) {
+        continue
+      }
+      if (
+        statement.type === 'ImportDeclaration' &&
+        statement.specifiers.length
+      ) {
+        otherImport ??= statement
+      } else if (
+        statement.type === 'ImportDeclaration' ||
+        statement.type === 'ExportAllDeclaration' ||
+        statement.type === 'ExportDefaultDeclaration' ||
+        statement.type === 'ExportNamedDeclaration' ||
+        statement.type === 'TSExportAssignment' ||
+        (statement.type === 'TSImportEqualsDeclaration' &&
+          statement.moduleReference.type === 'TSExternalModuleReference')
+      ) {
+        return [getImportDeclarationRemoval(fixer, sourceCode, declaration)]
+      }
+    }
+
+    // TypeScript also needs a module marker in files with `export as namespace`.
+    if (!otherImport) {
+      return [fixer.replaceText(declaration, 'export {};')]
+    }
+  }
+
+  const removal = getImportDeclarationRemoval(fixer, sourceCode, declaration)
+  if (!otherImport) {
+    return [removal]
+  }
+
+  // Anchor the edit inside the other import so simultaneous removals cannot delete both markers.
+  const anchor = otherImport.range[0] + 1
+  const preserveModule = fixer.replaceTextRange([anchor, anchor], '')
+  return anchor < declaration.range[0]
+    ? [preserveModule, removal]
+    : [removal, preserveModule]
+}
+
+/**
+ * A preceding TypeScript suppression may become unused or apply to another line.
+ */
+function hasTypeScriptSuppression(
+  sourceCode: FixSourceCode,
+  declaration: ESTree.ImportDeclaration,
+): boolean {
+  const startLine = declaration.loc.start.line
+  for (
+    let comment = sourceCode.getTokenBefore(declaration, {
+      includeComments: true,
+    });
+    isComment(comment);
+    comment = sourceCode.getTokenBefore(comment, { includeComments: true })
+  ) {
+    if (
+      comment.loc.end.line < startLine &&
+      /^[\t */]*@ts-(?:expect-error|ignore)\b/mu.test(comment.value)
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * Keeps a statement boundary when adjacent tokens could join after deletion.
+ */
+function getImportDeclarationRemoval(
+  fixer: Fixer,
+  sourceCode: FixSourceCode,
+  declaration: ESTree.ImportDeclaration,
+): Fix {
   const before = sourceCode.getTokenBefore(declaration)
   const after = sourceCode.getTokenAfter(declaration)
   const needsBoundary =
@@ -362,17 +499,46 @@ function removeImportDeclaration(
       after?.type === 'RegularExpression' ||
       (isPunctuator(after) &&
         ['(', '[', '+', '-', '<', '/'].includes(after.value)))
-  return [
-    needsBoundary
-      ? fixer.replaceText(declaration, ';')
-      : fixer.remove(declaration),
-  ]
+  return needsBoundary ||
+    (after?.type === 'String' && wouldCreateDirective(declaration, after))
+    ? fixer.replaceText(declaration, ';')
+    : fixer.remove(declaration)
+}
+
+/**
+ * Keeps a bare string after an import from entering the directive prologue.
+ */
+function wouldCreateDirective(
+  declaration: ESTree.ImportDeclaration,
+  nextToken: Span,
+): boolean {
+  const program = declaration.parent
+  if (program.type !== 'Program') {
+    return false
+  }
+  for (const statement of program.body) {
+    if (statement.range[0] >= nextToken.range[0]) {
+      return (
+        statement.range[0] === nextToken.range[0] &&
+        statement.type === 'ExpressionStatement' &&
+        statement.expression.type === 'Literal' &&
+        typeof statement.expression.value === 'string'
+      )
+    }
+    if (
+      statement.type !== 'ImportDeclaration' &&
+      (statement.type !== 'ExpressionStatement' || statement.directive === null)
+    ) {
+      return false
+    }
+  }
+  return false
 }
 
 /**
  * Removes a binding from an ES module import. The last runtime binding becomes
- * a side-effect import by default. A declaration-level `import type` is removed
- * when its last binding is removed.
+ * a side-effect import by default. Deleting the last top-level module marker
+ * leaves an empty export to preserve the file's module status.
  *
  * @param fixer - The Oxlint fixer supplied to the report's fix callback.
  * @param sourceCode - The current file's source code with token and comment access.

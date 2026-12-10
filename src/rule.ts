@@ -8,6 +8,12 @@ import type {
   Visitor,
   VisitorWithHooks,
 } from '@oxlint/plugins'
+import type {
+  MessageDataFor,
+  MessageIdFor,
+  WithMessageData,
+} from './message-data'
+import type { RuleSchemaOptions, RuleTupleSchema } from './rule-schema'
 import type { DeepReadonly } from './types'
 
 /**
@@ -21,7 +27,7 @@ type RuleOptions = readonly unknown[]
 export type OxlintRuleOptions = Readonly<OxlintOptions>
 
 /**
- * A type-only key for associating a rule with its options and message IDs.
+ * A type-only key for associating a rule with its options and messages.
  */
 declare const ruleTypes: unique symbol
 
@@ -31,12 +37,18 @@ declare const ruleTypes: unique symbol
  * @template Options - The explicit options tuple, or `undefined` for Oxlint's
  *   standard option list.
  * @template MessageId - The keys declared in the rule's `meta.messages`.
+ * @template Messages - The inferred message templates, if available.
  */
 export type TypedRule<
   Options extends RuleOptions | undefined = RuleOptions | undefined,
   MessageId extends string = string,
+  Messages extends Record<string, string> = Record<string, string>,
 > = Rule & {
-  readonly [ruleTypes]?: { options: Options; messageId: MessageId }
+  readonly [ruleTypes]?: {
+    options: Options
+    messageId: MessageId
+    messages: Messages
+  }
 }
 
 /**
@@ -67,6 +79,18 @@ export type RuleMessageIdOf<Definition> = Definition extends {
   : string
 
 /**
+ * The message templates preserved by a typed rule, or widened strings when
+ * the rule has no inferred templates.
+ */
+export type RuleMessagesOf<Definition> = Definition extends {
+  readonly [ruleTypes]?: {
+    messages: infer Messages extends Record<string, string>
+  }
+}
+  ? Messages
+  : Record<string, string>
+
+/**
  * Default values that match the rule's option shape and Oxlint's JSON types.
  *
  * @template Options - The option list or tuple used by the rule.
@@ -83,12 +107,17 @@ type RuleDefaults<Options extends RuleOptions> = Options & OxlintRuleOptions
 type WithMessageId<
   Descriptor,
   MessageId extends string,
+  Messages extends Record<string, string>,
 > = Descriptor extends unknown
   ? {
       [Key in keyof Descriptor]: Key extends 'messageId'
         ? MessageId | Exclude<Descriptor[Key], string>
         : Key extends 'suggest'
-          ? | WithMessageId<Suggestion, MessageId>[]
+          ? | WithMessageData<
+                WithMessageId<Suggestion, MessageId, Messages>,
+                Messages,
+                true
+              >[]
             | Exclude<Descriptor[Key], Suggestion[]>
           : Descriptor[Key]
     }
@@ -98,10 +127,15 @@ type WithMessageId<
  * An Oxlint diagnostic whose message and suggestion IDs belong to the rule.
  *
  * @template MessageId - The keys declared in the rule's `meta.messages`.
+ * @template Messages - The inferred message templates, if available.
  */
-export type RuleDiagnostic<MessageId extends string = string> = WithMessageId<
-  Diagnostic,
-  MessageId
+export type RuleDiagnostic<
+  MessageId extends string = string,
+  Messages extends Record<string, string> = Record<MessageId, string>,
+> = WithMessageData<
+  WithMessageId<Diagnostic, MessageId, Messages>,
+  Messages,
+  true
 > &
   ({ message: string } | { messageId: MessageId })
 
@@ -110,10 +144,12 @@ export type RuleDiagnostic<MessageId extends string = string> = WithMessageId<
  *
  * @template Options - The readonly option list or tuple passed to the rule.
  * @template MessageId - The keys declared in the rule's `meta.messages`.
+ * @template Messages - The inferred message templates, if available.
  */
 export interface RuleContext<
   Options extends RuleOptions = OxlintRuleOptions,
   MessageId extends string = string,
+  Messages extends Record<string, string> = Record<MessageId, string>,
 > extends Omit<Context, 'options' | 'report'> {
   /**
    * The current file's deeply frozen rule options after Oxlint applies defaults.
@@ -132,19 +168,49 @@ export interface RuleContext<
    * context.report({ node, message: 'Remove this debugger statement.' })
    * ```
    */
-  report(this: void, diagnostic: RuleDiagnostic<MessageId>): void
+  report<Id extends MessageId>(
+    this: void,
+    diagnostic: WithMessageId<Diagnostic, MessageId, Messages> & {
+      messageId: Id
+    } & MessageDataFor<Messages, NoInfer<Id>, true>,
+  ): void
+
+  report(this: void, diagnostic: RuleDiagnostic<MessageId, Messages>): void
 }
 
 /**
- * A rule definition with a `create` or `createOnce` lifecycle, defaults for
- * required options, and metadata for the message IDs it uses.
- *
- * @template Options - The option list or tuple visible to the lifecycle callback.
- * @template MessageId - The message keys declared in the rule's `meta.messages`.
+ * The lifecycle hooks with the effective options and diagnostic contract.
  */
-type RuleDefinition<Options extends RuleOptions, MessageId extends string> = {
+type RuleLifecycle<
+  Options extends RuleOptions,
+  MessageId extends string,
+  Messages extends Record<string, string>,
+> =
+  | {
+      create(
+        context: RuleContext<Options, NoInfer<MessageId>, NoInfer<Messages>>,
+      ): Visitor
+      createOnce?: never
+    }
+  | {
+      create?(
+        context: RuleContext<Options, NoInfer<MessageId>, NoInfer<Messages>>,
+      ): Visitor
+      createOnce(
+        context: RuleContext<Options, NoInfer<MessageId>, NoInfer<Messages>>,
+      ): VisitorWithHooks
+    }
+
+/**
+ * A rule definition with metadata and defaults for required options.
+ */
+type RuleDefinition<
+  Options extends RuleOptions,
+  MessageId extends string,
+  Messages extends Record<string, string> = Record<MessageId, string>,
+> = {
   meta?: Omit<RuleMeta, 'messages' | 'defaultOptions'> & {
-    messages?: Record<MessageId, string>
+    messages?: Messages & Record<MessageId, string>
   } & (
       | { defaultOptions?: readonly [] }
       | {
@@ -158,18 +224,30 @@ type RuleDefinition<Options extends RuleOptions, MessageId extends string> = {
   ([MessageId] extends [never]
     ? unknown
     : { meta: { messages: Record<NoInfer<MessageId>, string> } }) &
-  (
-    | {
-        create(context: RuleContext<Options, NoInfer<MessageId>>): Visitor
-        createOnce?: never
-      }
-    | {
-        create?(context: RuleContext<Options, NoInfer<MessageId>>): Visitor
-        createOnce(
-          context: RuleContext<Options, NoInfer<MessageId>>,
-        ): VisitorWithHooks
-      }
-  )
+  RuleLifecycle<Options, MessageId, Messages>
+
+/**
+ * A definition whose message templates can be inferred from its metadata.
+ */
+type RuleWithMessages<
+  Options extends RuleOptions,
+  Messages extends Record<string, string>,
+> = RuleDefinition<Options, MessageIdFor<Messages>, Messages> & {
+  meta: { messages: Messages }
+}
+
+/**
+ * The curried rule definition helper with contextual options and messages.
+ */
+interface DefineWithOptions<Options extends RuleOptions> {
+  <const Messages extends Record<string, string>>(
+    rule: RuleWithMessages<Options, Messages>,
+  ): TypedRule<Options, MessageIdFor<Messages>, Messages>
+
+  <MessageId extends string = never>(
+    rule: RuleDefinition<Options, MessageId>,
+  ): TypedRule<Options, MessageId>
+}
 
 /**
  * Checks a rule definition and infers message IDs from its metadata.
@@ -194,6 +272,10 @@ type RuleDefinition<Options extends RuleOptions, MessageId extends string> = {
  * })
  * ```
  */
+export function defineTypedRule<const Messages extends Record<string, string>>(
+  rule: RuleWithMessages<OxlintRuleOptions, Messages>,
+): TypedRule<undefined, MessageIdFor<Messages>, Messages>
+
 export function defineTypedRule<MessageId extends string = never>(
   rule: RuleDefinition<OxlintRuleOptions, MessageId>,
 ): TypedRule<undefined, MessageId>
@@ -265,11 +347,9 @@ export function defineTypedRule<
  * })
  * ```
  */
-export function defineTypedRule<Options extends RuleOptions>(): <
-  MessageId extends string = never,
->(
-  rule: RuleDefinition<Options, MessageId>,
-) => TypedRule<Options, MessageId>
+export function defineTypedRule<
+  Options extends RuleOptions,
+>(): DefineWithOptions<Options>
 
 /**
  * Implements the direct and options-tuple forms of the rule definition helper.
@@ -279,4 +359,43 @@ export function defineTypedRule<Options extends RuleOptions>(): <
  */
 export function defineTypedRule(rule?: object): object {
   return rule ?? ((definition: object) => definition)
+}
+
+/**
+ * Defines a rule whose options and defaults are checked against its positional schema.
+ *
+ * @example
+ * ```ts
+ * import { defineTypedRuleFromSchema } from 'oxlint-plugin-kit'
+ *
+ * const rule = defineTypedRuleFromSchema({
+ *   meta: { schema: [{ type: 'boolean' }], defaultOptions: [true] },
+ *   create(context) {
+ *     const enabled = context.options[0] // boolean
+ *     return enabled ? { DebuggerStatement() {} } : {}
+ *   },
+ * })
+ * ```
+ */
+export function defineTypedRuleFromSchema<
+  const Schema extends RuleTupleSchema,
+  const Messages extends Record<string, string> = Record<never, string>,
+>(
+  rule: {
+    meta: Omit<RuleMeta, 'schema' | 'defaultOptions' | 'messages'> & {
+      schema: Schema &
+        (RuleSchemaOptions<NoInfer<Schema>> extends never ? never : unknown)
+      messages?: Messages
+    } & (readonly [] extends RuleSchemaOptions<NoInfer<Schema>>
+        ? { defaultOptions?: readonly [] }
+        : { defaultOptions: RuleDefaults<RuleSchemaOptions<NoInfer<Schema>>> })
+  } & RuleLifecycle<
+    RuleSchemaOptions<NoInfer<Schema>>,
+    MessageIdFor<Messages>,
+    Messages
+  >,
+): TypedRule<RuleSchemaOptions<Schema>, MessageIdFor<Messages>, Messages>
+
+export function defineTypedRuleFromSchema(rule: object): object {
+  return rule
 }

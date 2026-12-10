@@ -8,14 +8,9 @@ import type {
 import type { NodeOfType } from './ast'
 import { unwrapExpression } from './ast'
 import { getStaticPropertyName } from './property'
+import { findReference, getEarlierConstDefinition } from './scope-reference'
 
-/**
- * Indexes Oxlint's per-file scope references by identifier identity.
- */
-const scopeReferences = new WeakMap<
-  Scope,
-  ReadonlyMap<NodeOfType<'Identifier'>, Reference>
->()
+export { findReference } from './scope-reference'
 
 /**
  * Looks up a name in the current lexical scope and its ancestors.
@@ -39,51 +34,6 @@ export function findVariable(
     const variable = current.set.get(name)
     if (variable) {
       return variable
-    }
-  }
-  return undefined
-}
-
-/**
- * Gets the scope manager's reference for an identifier occurrence, when present.
- *
- * @param sourceCode - The current file's Oxlint source code with scope access.
- * @param identifier - The identifier occurrence to look up by node identity.
- * @returns The reference, including unresolved references, or `undefined`
- *   when the scope manager has no reference for the node.
- *
- * @example
- * ```ts
- * // Inside an Identifier visitor.
- * const reference = findReference(context.sourceCode, node)
- * if (reference?.isWrite()) {
- *   context.report({ node, message: 'Unexpected write to this variable.' })
- * }
- * ```
- */
-export function findReference(
-  sourceCode: Pick<SourceCode, 'getScope'>,
-  identifier: NodeOfType<'Identifier'>,
-): Reference | undefined {
-  for (
-    let scope: Scope | null = sourceCode.getScope(identifier);
-    scope;
-    scope = scope.upper
-  ) {
-    let references = scopeReferences.get(scope)
-    if (!references) {
-      const index = new Map<NodeOfType<'Identifier'>, Reference>()
-      for (const reference of scope.references) {
-        if (!index.has(reference.identifier)) {
-          index.set(reference.identifier, reference)
-        }
-      }
-      scopeReferences.set(scope, index)
-      references = index
-    }
-    const reference = references.get(identifier)
-    if (reference) {
-      return reference
     }
   }
   return undefined
@@ -299,6 +249,7 @@ export interface ImportedCalleePath {
  * Defaults, rest bindings, and array patterns cannot be traced to a static member path.
  */
 function appendBindingPath(
+  sourceCode: Pick<SourceCode, 'getScope'>,
   definition: NodeOfType<'VariableDeclarator'>,
   name: NodeOfType<'Identifier'>,
   path: string[],
@@ -313,7 +264,7 @@ function appendBindingPath(
     ) {
       return false
     }
-    const key = getStaticPropertyName(property)
+    const key = getStaticPropertyName(property, sourceCode)
     if (key === undefined) {
       return false
     }
@@ -324,30 +275,37 @@ function appendBindingPath(
 }
 
 /**
- * Resolves a call or constructor through static members and same-file `const`
- * aliases, including object destructuring. The result describes the syntactic
- * import origin using the current file's scope information.
+ * The module specifier and member path of an imported expression. An empty
+ * path denotes a reference to the namespace object itself.
+ */
+export type ImportedExpressionPath =
+  | ImportedCalleePath
+  | { source: string; path: [] }
+
+/**
+ * Traces a member expression or const alias, including object destructuring,
+ * to its value import in the current file.
  *
  * @param sourceCode - The current file's Oxlint source code with scope access.
- * @param node - The call or constructor to resolve.
+ * @param node - The expression to resolve.
  * @returns The module specifier and member path, or `undefined` when the
  *   target has no statically traceable value import.
  * @example
  * ```ts
- * import { getImportedCalleePath } from 'oxlint-plugin-kit'
+ * import { getImportedExpressionPath } from 'oxlint-plugin-kit'
  *
- * // Inside a CallExpression visitor for fs.promises.readFile().
+ * // Inside a VariableDeclarator visitor for const read = fs.promises.readFile.
  * // The file imports fs with import * as fs from 'node:fs'.
- * getImportedCalleePath(context.sourceCode, node)
+ * if (node.init) getImportedExpressionPath(context.sourceCode, node.init)
  * // { source: 'node:fs', path: ['promises', 'readFile'] }
  * ```
  */
-export function getImportedCalleePath(
+export function getImportedExpressionPath(
   sourceCode: Pick<SourceCode, 'getScope'>,
-  node: ESTree.CallExpression | ESTree.NewExpression,
-): ImportedCalleePath | undefined {
+  node: ESTree.Expression,
+): ImportedExpressionPath | undefined {
   const path: string[] = []
-  let target = node.callee
+  let target = node
 
   while (true) {
     const expression = unwrapExpression(target)
@@ -356,7 +314,7 @@ export function getImportedCalleePath(
       continue
     }
     if (expression.type === 'MemberExpression') {
-      const key = getStaticPropertyName(expression)
+      const key = getStaticPropertyName(expression, sourceCode)
       if (key === undefined) {
         return undefined
       }
@@ -376,29 +334,51 @@ export function getImportedCalleePath(
       }
       const exportedName = binding.importedName ?? path.pop()
       return exportedName === undefined
-        ? undefined
+        ? { source: binding.source, path: [] }
         : { source: binding.source, path: [exportedName, ...path.toReversed()] }
     }
 
-    const definition =
-      variable?.defs.length === 1 ? variable.defs[0] : undefined
+    const definition = getEarlierConstDefinition(variable, expression)
     if (
-      definition?.type !== 'Variable' ||
-      definition.parent?.type !== 'VariableDeclaration' ||
-      definition.parent.kind !== 'const' ||
-      definition.node.type !== 'VariableDeclarator' ||
-      !definition.node.init ||
-      // Each alias must be declared before its use. This also excludes cycles.
-      definition.node.range[1] > expression.range[0] ||
-      variable?.references.some(
-        reference => reference.isWrite() && !reference.init,
-      ) ||
-      !appendBindingPath(definition.node, definition.name, path)
+      !definition ||
+      !appendBindingPath(
+        sourceCode,
+        definition.declarator,
+        definition.name,
+        path,
+      )
     ) {
       return undefined
     }
-    target = definition.node.init
+    target = definition.init
   }
+}
+
+/**
+ * Traces a call or constructor's callee to a statically named import path.
+ *
+ * @param sourceCode - The current file's Oxlint source code with scope access.
+ * @param node - The call or constructor to resolve.
+ * @returns The module specifier and nonempty member path when available.
+ * @example
+ * ```ts
+ * // Inside a CallExpression visitor for fs.promises.readFile().
+ * getImportedCalleePath(context.sourceCode, node)
+ * // { source: 'node:fs', path: ['promises', 'readFile'] }
+ * ```
+ */
+export function getImportedCalleePath(
+  sourceCode: Pick<SourceCode, 'getScope'>,
+  node: ESTree.CallExpression | ESTree.NewExpression,
+): ImportedCalleePath | undefined {
+  const target = getImportedExpressionPath(sourceCode, node.callee)
+  if (!target) {
+    return undefined
+  }
+  const [exportedName, ...members] = target.path
+  return exportedName === undefined
+    ? undefined
+    : { source: target.source, path: [exportedName, ...members] }
 }
 
 /**

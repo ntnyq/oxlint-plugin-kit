@@ -31,6 +31,10 @@ context.report({
 })
 ```
 
+## `getParenthesizedRange(sourceCode, node)`
+
+Returns the node's `[start, end]` range extended to include surrounding grouping parentheses. For the argument in `fn(((value)))`, the range covers `((value))`. Required delimiters such as call, parameter list, and control statement parentheses are excluded. Comments inside the range are included.
+
 ## `getLintDirectives(sourceCode)`
 
 Reads Oxlint's parsed enable and disable directives via `sourceCode.getDisableDirectives()`. Returns an object containing `directives: LintDirective[]` and Oxlint's original `problems` array.

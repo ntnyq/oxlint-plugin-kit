@@ -1,6 +1,7 @@
 import { RuleTester } from 'oxlint/plugins-dev'
 import { describe, it } from 'vitest'
-import type { RuleMessageIdOf, RuleOptionsOf } from './rule'
+import type { WithMessageData } from './message-data'
+import type { RuleMessageIdOf, RuleMessagesOf, RuleOptionsOf } from './rule'
 import type { IsUnion } from './types'
 
 /**
@@ -64,13 +65,17 @@ type WithTestOptions<TestCase, Definition> = {
  * @template Descriptor - The native error or suggestion descriptor.
  * @template MessageId - The rule's available message IDs.
  */
-type TestDescriptor<Descriptor, MessageId extends string> = {
-  [Key in keyof Descriptor]: Key extends 'messageId'
-    ? MessageId
-    : Key extends 'suggestions'
-      ? TestDescriptor<RuleTester.ErrorSuggestion, MessageId>[] | null
-      : Descriptor[Key]
-}
+type TestDescriptor<Descriptor, Definition> = WithMessageData<
+  {
+    [Key in keyof Descriptor]: Key extends 'messageId'
+      ? RuleMessageIdOf<Definition>
+      : Key extends 'suggestions'
+        ? TestDescriptor<RuleTester.ErrorSuggestion, Definition>[] | null
+        : Descriptor[Key]
+  },
+  RuleMessagesOf<Definition>,
+  false
+>
 
 /**
  * Oxlint's valid and invalid cases with options, error IDs and suggestion IDs
@@ -93,11 +98,7 @@ export interface TestCases<Definition extends Rule = Rule> {
   > & {
     errors:
       | number
-      | (
-          | string
-          | RegExp
-          | TestDescriptor<RuleTester.Error, RuleMessageIdOf<Definition>>
-        )[]
+      | (string | RegExp | TestDescriptor<RuleTester.Error, Definition>)[]
   })[]
 }
 
