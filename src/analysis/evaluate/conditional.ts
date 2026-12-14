@@ -6,7 +6,8 @@ import type { StaticValue } from './types'
  *
  * @param expression - The conditional expression whose test selects a branch.
  * @param evaluateOperand - Resolves the test and the selected branch.
- * @returns The selected branch's value, or `undefined` if a required operand is unknown.
+ * @returns The selected branch's wrapped value, or `undefined` if the test or
+ *   selected branch cannot be evaluated.
  *
  * @example
  * ```typescript

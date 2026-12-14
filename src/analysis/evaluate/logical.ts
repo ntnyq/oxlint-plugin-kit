@@ -6,7 +6,8 @@ import type { StaticValue } from './types'
  *
  * @param expression - The expression with an `&&`, `||`, or `??` operator.
  * @param evaluateOperand - Resolves each operand that needs to be evaluated.
- * @returns The selected operand's value, or `undefined` if a required operand is unknown.
+ * @returns The selected operand's wrapped value, or `undefined` if a required
+ *   operand cannot be evaluated.
  *
  * @example
  * ```typescript

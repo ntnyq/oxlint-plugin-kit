@@ -25,7 +25,7 @@ run({
     },
     create({ report, sourceCode }) {
       function check(items: readonly (ESTree.Node | null)[]) {
-        const item = items.find(candidate => {
+        const targets = items.filter((candidate): candidate is ESTree.Node => {
           if (!candidate) {
             return false
           }
@@ -35,8 +35,10 @@ run({
           return (
             (expression.type === 'Identifier' &&
               expression.name === 'target') ||
+            (expression.type === 'VariableDeclarator' &&
+              sourceCode.getText(expression.id).includes('target')) ||
             (expression.type === 'TSTypeParameter' &&
-              expression.name.name === 'target') ||
+              expression.name.name.startsWith('target')) ||
             (expression.type === 'TSTypeReference' &&
               expression.typeName.type === 'Identifier' &&
               expression.typeName.name === 'target') ||
@@ -46,12 +48,13 @@ run({
               expression.expression.name === 'target') ||
             (expression.type === 'ImportSpecifier' &&
               expression.local.name === 'target') ||
-            (expression.type === 'BinaryExpression' &&
+            ((expression.type === 'BinaryExpression' ||
+              expression.type === 'UpdateExpression') &&
               sourceCode.getText(expression).startsWith('target'))
           )
         })
 
-        if (item) {
+        for (const item of targets) {
           report({
             node: item,
             messageId: 'remove',
@@ -70,6 +73,9 @@ run({
         },
         SequenceExpression(node) {
           check(node.expressions)
+        },
+        VariableDeclaration(node) {
+          check(node.declarations)
         },
         ArrowFunctionExpression(node) {
           check(node.params)
@@ -138,15 +144,139 @@ run({
       output: null,
       errors: 1,
     },
+    {
+      filename: 'return.js',
+      code: 'function f() { return target,\n42 }',
+      output: null,
+      errors: 1,
+    },
+    {
+      code: 'function f() { throw target /*\n*/,error }',
+      output: null,
+      errors: 1,
+    },
+    {
+      code: 'function f() { return (target,\nkeep) }',
+      output: 'function f() { return (\nkeep) }',
+      errors: 1,
+    },
+    {
+      code: 'function f() { return(target),keep }',
+      output: 'function f() { return keep }',
+      errors: 1,
+    },
+    {
+      code: 'function f() { return(\ntarget),42 }',
+      output: 'function f() { return 42 }',
+      errors: 1,
+    },
+    {
+      code: 'function f() { return target, target,\nkeep }',
+      output: 'function f() { return  target,\nkeep }',
+      errors: 2,
+      recursive: true,
+    },
+    { code: 'target, { x: 1 }.x', output: null, errors: 1 },
+    { code: 'target, function() {}', output: null, errors: 1 },
+    { code: 'run()\ntarget, [keep]', output: null, errors: 1 },
+    { code: 'target, "use strict"', output: null, errors: 1 },
+    { code: '"use strict", target', output: null, errors: 1 },
+    { code: 'target, keep()', output: ' keep()', errors: 1 },
+    { code: 'target, (keep)', output: ' (keep)', errors: 1 },
+    { code: '`${target,keep}`', output: '`${keep}`', errors: 1 },
+    { code: '`${keep,target}`', output: '`${keep}`', errors: 1 },
+    { code: '(target, obj.method)()', output: null, errors: 1 },
+    {
+      code: '(target,(target,obj.method))()',
+      output: '((target,obj.method))()',
+      errors: 2,
+      recursive: true,
+    },
+    { code: '(target, eval)("code")', output: null, errors: 1 },
+    { code: '((target, obj?.method)!)?.()', output: null, errors: 1 },
+    { code: '(target, obj.tag)`value`', output: null, errors: 1 },
+    { code: 'typeof (target, missing)', output: null, errors: 1 },
+    { code: 'delete (target, obj.a as any)', output: null, errors: 1 },
+    { code: 'delete (obj.a, target)', output: null, errors: 1 },
+    { code: '(target, getFn())()', output: '( getFn())()', errors: 1 },
+    { code: 'fn((target, obj.a))', output: 'fn(( obj.a))', errors: 1 },
+    {
+      filename: 'loop.js',
+      languageOptions: { sourceType: 'script' },
+      code: 'for(target,let[x];;);',
+      output: null,
+      errors: 1,
+    },
+    {
+      filename: 'loop.js',
+      languageOptions: { sourceType: 'script' },
+      code: 'for((target,let[x]);;);',
+      output: 'for((let[x]);;);',
+      errors: 1,
+    },
+    { code: 'a,target++\n(3)', output: null, errors: 1 },
+    {
+      code: 'function f() { let a=2,target\n+4;return a }',
+      output: null,
+      errors: 1,
+    },
+    {
+      code: 'let a=2,target;\n+4',
+      output: 'let a=2;\n+4',
+      errors: 1,
+    },
+    {
+      code: 'const{target}=bar,keep=1',
+      output: 'const keep=1',
+      errors: 1,
+    },
+    {
+      code: 'let[target]=bar,保持=1',
+      output: 'let 保持=1',
+      errors: 1,
+    },
+    {
+      code: 'var{target}=bar, {keep}=baz',
+      output: 'var {keep}=baz',
+      errors: 1,
+    },
+    { code: '{ using target=f(),\nkeep=g() }', output: null, errors: 1 },
+    { code: 'await using target=f(),\nkeep=g()', output: null, errors: 1 },
+    {
+      code: '{ using target=f(),keep=g() }',
+      output: '{ using keep=g() }',
+      errors: 1,
+    },
+    {
+      code: 'const{target}=bar/* preserve */,keep=1',
+      output: 'const/* preserve */keep=1',
+      errors: 1,
+    },
     { code: 'fn((/* keep */ target))', output: null, errors: 1 },
     { code: 'fn(target + /* keep */ 1,other)', output: null, errors: 1 },
     { code: '[,target]', output: '[,]', errors: 1 },
     { code: '[target,,last]', output: '[,last]', errors: 1 },
     { code: '(target) => 0', output: '() => 0', errors: 1 },
     { code: 'target => 0', output: null, errors: 1 },
+    { code: 'run(target => 1)', output: null, errors: 1 },
+    { code: '(target => 1)()', output: null, errors: 1 },
+    { code: 'run((target) => 1)', output: 'run(() => 1)', errors: 1 },
     { code: 'type Box<target> = number', output: null, errors: 1 },
     { code: 'type Box<target,> = number', output: null, errors: 1 },
     { code: 'type Box<target, T> = T', output: 'type Box< T> = T', errors: 1 },
+    {
+      code: 'type Box<target, target2,> = number',
+      output: 'type Box< target2,> = number',
+      errors: 2,
+      recursive: true,
+    },
+    {
+      filename: 'arrow.tsx',
+      code: 'const fn = <target, target2, T>() => 1',
+      output: 'const fn = < target2, T>() => 1',
+      errors: 2,
+      recursive: true,
+    },
     {
       filename: 'arrow.tsx',
       code: 'const fn = <T, target>() => 1',

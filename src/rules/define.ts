@@ -16,7 +16,35 @@ import type {
 type RuleDefaults<Options extends RuleOptions> = Options & OxlintRuleOptions
 
 /**
+ * A schema for the entire options array, or `false` to skip validation.
+ * Excluding iterables prevents a positional schema from matching the JSON
+ * Schema index signature.
+ */
+type NonPositionalSchema =
+  | false
+  | (RuleTupleSchema[number] & {
+      [Symbol.iterator]?: never
+      type?: 'array' | readonly string[]
+    })
+
+/**
+ * Each known default needs a corresponding position in a shorthand schema.
+ * A list of unknown length still needs at least one position.
+ *
+ * @template Defaults - The defaults whose indices the schema must cover.
+ */
+type SchemaForDefaults<Defaults extends RuleOptions> =
+  | NonPositionalSchema
+  | (readonly [RuleTupleSchema[number], ...RuleTupleSchema] & {
+      [
+        Key in keyof Defaults as Key extends `${number}` ? Key : never
+      ]: RuleTupleSchema[number]
+    })
+
+/**
  * The lifecycle hooks with the effective options and diagnostic contract.
+ * Oxlint uses `createOnce` when both hooks are present. Read file-specific
+ * options in its returned hooks or visitors.
  *
  * @template Options - The options visible to the rule after applying defaults.
  * @template MessageId - The rule's diagnostic message IDs.
@@ -47,23 +75,28 @@ type RuleLifecycle<
  *
  * @template Options - The effective option types and the shape required for defaults.
  * @template MessageId - The keys that must be present in the message map.
+ * @template Defaults - The defaults supplied for this definition.
  * @template Messages - The templates available for checking interpolation.
  */
 type RuleDefinition<
   Options extends RuleOptions,
   MessageId extends string,
+  Defaults extends RuleOptions = Options,
   Messages extends Record<string, string> = Record<MessageId, string>,
 > = {
-  meta?: Omit<RuleMeta, 'messages' | 'defaultOptions'> & {
+  meta?: Omit<RuleMeta, 'messages' | 'defaultOptions' | 'schema'> & {
     messages?: Messages & Record<MessageId, string>
   } & (
-      | { defaultOptions?: readonly [] }
       | {
-          defaultOptions?: RuleDefaults<Options>
-          schema: NonNullable<RuleMeta['schema']>
+          defaultOptions?: readonly []
+          schema?: NonPositionalSchema | RuleTupleSchema
+        }
+      | {
+          defaultOptions: RuleDefaults<Options> & Defaults
+          schema: SchemaForDefaults<NoInfer<Defaults>>
         }
     )
-} & (readonly [] extends Options
+} & ([] extends Options
   ? unknown
   : { meta: { defaultOptions: NoInfer<RuleDefaults<Options>> } }) &
   ([MessageId] extends [never]
@@ -76,11 +109,13 @@ type RuleDefinition<
  *
  * @template Options - The effective options used by the rule.
  * @template Messages - The literal message map required on the definition.
+ * @template Defaults - The defaults supplied for this definition.
  */
 type RuleWithMessages<
   Options extends RuleOptions,
   Messages extends Record<string, string>,
-> = RuleDefinition<Options, MessageIdFor<Messages>, Messages> & {
+  Defaults extends RuleOptions,
+> = RuleDefinition<Options, MessageIdFor<Messages>, Defaults, Messages> & {
   meta: { messages: Messages }
 }
 
@@ -94,22 +129,60 @@ interface DefineWithOptions<Options extends RuleOptions> {
    * Defines a rule and keeps enough information to check message interpolation.
    *
    * @template Messages - The message templates inferred from the rule metadata.
+   * @template Defaults - The defaults checked against the positional schema.
    * @param rule - The rule definition with a message map.
    * @returns The original rule with its options, message IDs, and templates preserved.
+   *
+   * @example
+   * ```typescript
+   * import { defineTypedRule } from 'oxlint-plugin-kit'
+   *
+   * const define = defineTypedRule<readonly []>()
+   * define({
+   *   meta: { messages: { unexpected: 'Unexpected {{ name }}.' } },
+   *   create({ report }) {
+   *     return {
+   *       DebuggerStatement(node) {
+   *         // The template requires a value for name.
+   *         report({ node, messageId: 'unexpected', data: { name: 'debugger' } })
+   *       },
+   *     }
+   *   },
+   * })
+   * ```
    */
-  <const Messages extends Record<string, string>>(
-    rule: RuleWithMessages<Options, Messages>,
+  <
+    const Messages extends Record<string, string>,
+    const Defaults extends RuleOptions = Options,
+  >(
+    rule: RuleWithMessages<Options, Messages, Defaults>,
   ): TypedRule<Options, MessageIdFor<Messages>, Messages>
 
   /**
    * Defines a rule with no message IDs or with an explicit message ID type.
    *
    * @template MessageId - The keys expected in the rule's message map.
+   * @template Defaults - The defaults checked against the positional schema.
    * @param rule - The definition checked against the fixed options tuple.
    * @returns The original rule with its options and message ID type preserved.
+   *
+   * @example
+   * ```typescript
+   * import { defineTypedRule } from 'oxlint-plugin-kit'
+   *
+   * const define = defineTypedRule<readonly []>()
+   * const definition = {
+   *   meta: { messages: { unexpected: 'Unexpected debugger.' } },
+   *   create: () => ({}),
+   * }
+   * define<'unexpected'>(definition) === definition // true
+   * ```
    */
-  <MessageId extends string = never>(
-    rule: RuleDefinition<Options, MessageId>,
+  <
+    MessageId extends string = never,
+    const Defaults extends RuleOptions = Options,
+  >(
+    rule: RuleDefinition<Options, MessageId, Defaults>,
   ): TypedRule<Options, MessageId>
 }
 
@@ -117,6 +190,7 @@ interface DefineWithOptions<Options extends RuleOptions> {
  * Checks a rule definition and infers message IDs from its metadata.
  *
  * @template Messages - The templates inferred from the rule's `meta.messages`.
+ * @template Defaults - The defaults checked against the positional schema.
  * @param rule - The definition to type-check, using Oxlint's standard option type.
  * @returns The original Oxlint rule with its message ID type preserved.
  *
@@ -136,14 +210,18 @@ interface DefineWithOptions<Options extends RuleOptions> {
  * })
  * ```
  */
-export function defineTypedRule<const Messages extends Record<string, string>>(
-  rule: RuleWithMessages<OxlintRuleOptions, Messages>,
+export function defineTypedRule<
+  const Messages extends Record<string, string>,
+  const Defaults extends RuleOptions = OxlintRuleOptions,
+>(
+  rule: RuleWithMessages<OxlintRuleOptions, Messages, Defaults>,
 ): TypedRule<undefined, MessageIdFor<Messages>, Messages>
 
 /**
  * Checks a rule with Oxlint's standard options and no inferred message templates.
  *
  * @template MessageId - The explicitly supplied message ID type, when used.
+ * @template Defaults - The defaults checked against the positional schema.
  * @param rule - The definition to type-check.
  * @returns The original rule with its message ID type preserved.
  *
@@ -155,8 +233,11 @@ export function defineTypedRule<const Messages extends Record<string, string>>(
  * defineTypedRule(definition) === definition // true
  * ```
  */
-export function defineTypedRule<MessageId extends string = never>(
-  rule: RuleDefinition<OxlintRuleOptions, MessageId>,
+export function defineTypedRule<
+  MessageId extends string = never,
+  const Defaults extends RuleOptions = OxlintRuleOptions,
+>(
+  rule: RuleDefinition<OxlintRuleOptions, MessageId, Defaults>,
 ): TypedRule<undefined, MessageId>
 
 /**
@@ -164,6 +245,7 @@ export function defineTypedRule<MessageId extends string = never>(
  *
  * @template Options - The readonly options tuple to expose on the rule context.
  * @template MessageId - The keys required in the rule's `meta.messages`.
+ * @template Defaults - The defaults checked against the positional schema.
  * @param rule - The definition to type-check with the specified types.
  * @returns The original Oxlint rule with both types preserved.
  *
@@ -192,13 +274,17 @@ export function defineTypedRule<MessageId extends string = never>(
 export function defineTypedRule<
   Options extends RuleOptions,
   MessageId extends string,
+  const Defaults extends RuleOptions = Options,
 >(
-  rule: NoInfer<RuleDefinition<Options, MessageId>>,
+  rule: NoInfer<RuleDefinition<Options, MessageId, Defaults>> & {
+    meta?: { defaultOptions?: Defaults }
+  },
 ): TypedRule<Options, MessageId>
 
 /**
  * Creates a rule definition helper for a specific options tuple.
  * Required tuple entries must be present in the rule's default options.
+ * Empty tuples and tuples with only optional entries can omit defaults.
  *
  * @template Options - The readonly options tuple to expose on the rule context.
  * @returns A function that infers message IDs from a rule definition and
@@ -242,6 +328,9 @@ export function defineTypedRule(rule?: object): object {
 
 /**
  * Defines a rule whose options and defaults are checked against its positional schema.
+ * Supply a literal schema tuple and a default for each position. For references,
+ * schema composition, or tuple-valued `items`, use `defineTypedRule` with an
+ * explicit options tuple.
  *
  * @template Schema - The schema tuple that determines the resolved option types.
  * @template Messages - The message templates inferred from the rule metadata.
@@ -283,10 +372,8 @@ export function defineTypedRuleFromSchema<
     } & (readonly [] extends RuleSchemaOptions<NoInfer<Schema>>
         ? { defaultOptions?: readonly [] }
         : { defaultOptions: RuleDefaults<RuleSchemaOptions<NoInfer<Schema>>> })
-  } & RuleLifecycle<
-    RuleSchemaOptions<NoInfer<Schema>>,
-    MessageIdFor<Messages>,
-    Messages
+  } & NoInfer<
+    RuleLifecycle<RuleSchemaOptions<Schema>, MessageIdFor<Messages>, Messages>
   >,
 ): TypedRule<RuleSchemaOptions<Schema>, MessageIdFor<Messages>, Messages>
 

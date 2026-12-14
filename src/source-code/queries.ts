@@ -179,6 +179,7 @@ function isParentDelimiter(
     case 'NewExpression':
       return parent.callee !== item && close.range[1] === parent.range[1]
     case 'ImportExpression':
+    case 'TSExternalModuleReference':
       return close.range[1] === parent.range[1]
     case 'IfStatement':
       return sourceCode.getTokenBefore(open)?.value === 'if'

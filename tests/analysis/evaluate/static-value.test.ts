@@ -1,7 +1,55 @@
 import assert from 'node:assert/strict'
 import type { SourceCode } from '@oxlint/plugins'
-import { defineTypedRule, getStaticValue, isNodeOfType } from '../../../src'
+import {
+  defineTypedRule,
+  getStaticValue,
+  hasSideEffect,
+  isNodeOfType,
+} from '../../../src'
+import { MAX_EVALUATION_DEPTH } from '../../../src/analysis/evaluate/limits'
 import { run } from '../../../src/tester/vitest'
+
+const atDepthLimit = '+ '.repeat(MAX_EVALUATION_DEPTH - 1)
+
+run({
+  name: 'deeply nested expressions',
+  rule: defineTypedRule({
+    create({ settings, sourceCode }) {
+      return {
+        ExpressionStatement({ expression }) {
+          const expected = settings['safe'] ? { value: 1 } : undefined
+          assert.deepEqual(getStaticValue(expression), expected)
+          assert.deepEqual(getStaticValue(expression, sourceCode), expected)
+          assert.equal(hasSideEffect(expression), !settings['safe'])
+        },
+      }
+    },
+  }),
+  valid: [
+    {
+      name: 'evaluates a literal at the depth limit',
+      code: `${atDepthLimit}1`,
+      settings: { safe: true },
+    },
+    {
+      name: 'counts const initializers toward the depth limit',
+      code: `const value = 1; ${atDepthLimit}value`,
+    },
+    {
+      name: 'counts array nesting before evaluating a primitive',
+      code: `[${atDepthLimit}1]`,
+    },
+    {
+      name: 'stops before nested template substitutions exhaust the stack',
+      code: '`${'.repeat(1500) + '1' + '}`'.repeat(1500),
+    },
+    {
+      name: 'limits nested object and array checks',
+      code: '[{a:'.repeat(500) + '1' + '}]'.repeat(500),
+    },
+  ],
+  invalid: [],
+})
 
 run({
   name: 'static value as an array callback',

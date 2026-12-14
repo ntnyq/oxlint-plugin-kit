@@ -16,6 +16,31 @@ const scopeReferences = new WeakMap<
 >()
 
 /**
+ * Caches whether each binding has a write outside its initialization.
+ */
+const nonInitialWrites = new WeakMap<Variable, boolean>()
+
+/**
+ * Scans a binding's references at most once, regardless of declaration order.
+ *
+ * @param variable - The resolved binding to check for reassignment.
+ * @returns Whether any reference writes to the binding outside initialization,
+ *   even after the use being analyzed.
+ */
+function hasNonInitialWrite(variable: Variable): boolean {
+  let written = nonInitialWrites.get(variable)
+
+  if (written === undefined) {
+    written = variable.references.some(
+      candidate => candidate.isWrite() && !candidate.init,
+    )
+    nonInitialWrites.set(variable, written)
+  }
+
+  return written
+}
+
+/**
  * Gets the scope manager's reference for an identifier occurrence, when present.
  *
  * @param sourceCode - The current file's Oxlint source code with scope access.
@@ -97,7 +122,11 @@ export function getEarlierConstDefinition(
       init: ESTree.Expression
     }
   | undefined {
-  const definition = variable?.defs.length === 1 ? variable.defs[0] : undefined
+  if (variable?.defs.length !== 1) {
+    return undefined
+  }
+
+  const definition = variable.defs[0]
 
   if (
     definition?.type !== 'Variable' ||
@@ -106,9 +135,7 @@ export function getEarlierConstDefinition(
     definition.node.type !== 'VariableDeclarator' ||
     !definition.node.init ||
     definition.node.range[1] > reference.range[0] ||
-    variable?.references.some(
-      candidate => candidate.isWrite() && !candidate.init,
-    )
+    hasNonInitialWrite(variable)
   ) {
     return undefined
   }

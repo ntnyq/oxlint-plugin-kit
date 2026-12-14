@@ -2,6 +2,11 @@ import type { ESTree } from '@oxlint/plugins'
 import type { ScopedEvaluation, StaticValue } from './types'
 
 /**
+ * Limits recursive expression visits independently of scoped work and value sizes.
+ */
+export const MAX_EVALUATION_DEPTH = 256
+
+/**
  * Maximum number of expressions visited in a scoped evaluation.
  */
 export const MAX_SCOPED_STEPS = 1024

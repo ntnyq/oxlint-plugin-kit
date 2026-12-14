@@ -2,7 +2,8 @@ import type { Comment, ESTree, SourceCode } from '@oxlint/plugins'
 import { isExpressionWrapper } from '../analysis/ast/nodes.ts'
 
 /**
- * Recognizes JSDoc that starts with a file tag or has only legal notice tags.
+ * Recognizes a file tag at the start of any line, or a block that starts
+ * with a legal notice tag and contains no other kinds of tags.
  *
  * @param value - The text of a JSDoc block without its outer comment delimiters.
  * @returns Whether the block matches a file or legal notice header.

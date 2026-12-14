@@ -48,10 +48,12 @@ Evaluates an `ESTree.Expression` from its syntax and returns `StaticValue | unde
 
 The evaluator handles primitive literals, untagged templates with known substitutions, unary `!`, `typeof`, `void`, `+`, `-`, and `~`, and short-circuiting logical and conditional expressions. It also handles primitive arithmetic, string concatenation, bitwise operations, and comparisons. For example, `10 * 1000` returns `{ value: 10000 }`.
 
-Pass `context.sourceCode` to follow simple `const` bindings with a known initializer. The evaluator checks the actual binding, declaration order, and writes. Destructured bindings, uses in a different `switch` case, and uses across a hoisted function boundary are outside this analysis. Scoped evaluation returns `undefined` for excessive work or result sizes. With one argument, evaluation uses syntax alone.
+Pass `context.sourceCode` to follow simple `const` bindings with a known initializer. The evaluator checks the actual binding, declaration order, and writes. Destructured bindings, uses in a different `switch` case, and uses across a hoisted function boundary are outside this analysis. With one argument, evaluation uses syntax alone.
+
+Both forms return `undefined` when evaluation exceeds 256 nested expression visits. Scoped evaluation also limits total work and result sizes.
 
 BigInt exponentiation and shifts, unsupported operations, and operations that would throw return `undefined`.
 
 ## `hasSideEffect(node)`
 
-Returns `true` if evaluating an `ESTree.Expression` may have an effect, throw, or cannot be classified. It returns `false` for expressions known to be safe to evaluate, such as primitive literals and array literals whose elements are safe to evaluate.
+Returns `true` if evaluating an `ESTree.Expression` may have an effect, throw, or cannot be classified. It returns `false` for expressions known to be safe to evaluate, such as primitive literals and array literals whose elements are safe to evaluate. Array and object nesting counts toward the same depth limit as `getStaticValue`. Exceeding that limit returns `true`.

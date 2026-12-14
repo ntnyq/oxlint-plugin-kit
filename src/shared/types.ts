@@ -1,5 +1,6 @@
 /**
- * Checks each member against the original type to detect unions.
+ * Checks each member against the original type to detect unions. With no
+ * members to check, `never` stays `never`.
  *
  * @template Value - The type to inspect.
  * @template Whole - The original type before distribution.
@@ -11,7 +12,8 @@ export type IsUnion<Value, Whole = Value> = Value extends unknown
   : never
 
 /**
- * Keeps a string type that can represent exactly one value.
+ * Keeps a single string literal. After excluding unions, the empty record check
+ * filters out `string` and open-ended template literal types.
  *
  * @template Value - The string type to inspect.
  */

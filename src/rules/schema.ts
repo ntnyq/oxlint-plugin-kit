@@ -23,6 +23,9 @@ type JsonPrimitive = Extract<JsonValue, string | number | boolean | null>
 
 /**
  * Maps the listed object properties and marks schema-required keys as required.
+ *
+ * @template Schema - The enclosing object schema that supplies `required`.
+ * @template Properties - The child schemas indexed by property name.
  */
 type ObjectOptions<Schema, Properties extends object> = {
   [
@@ -35,14 +38,19 @@ type ObjectOptions<Schema, Properties extends object> = {
 }
 
 /**
- * The required keys from a literal object schema.
+ * The union of required property names, or `never` when none are listed.
+ *
+ * @template Schema - The object schema whose `required` array to inspect.
  */
 type RequiredKeys<Schema> = Schema extends { required: readonly (infer Key)[] }
   ? Key
   : never
 
 /**
- * JSON object options with or without particular declared properties.
+ * Infers declared properties and allows extra keys unless the schema closes
+ * the object with `additionalProperties: false`.
+ *
+ * @template Schema - The object schema for a rule option or nested value.
  */
 type SchemaObject<Schema> = Schema extends {
   properties: infer Properties extends object
@@ -56,7 +64,9 @@ type SchemaObject<Schema> = Schema extends {
   : EmptyObjectOptions<Schema>
 
 /**
- * An object schema without declared properties.
+ * The option type for an object with no declared properties.
+ *
+ * @template Schema - The schema that determines whether extra keys are allowed.
  */
 type EmptyObjectOptions<Schema> = Schema extends { additionalProperties: false }
   ? Record<string, never>
@@ -64,6 +74,8 @@ type EmptyObjectOptions<Schema> = Schema extends { additionalProperties: false }
 
 /**
  * Maps the supported JSON Schema types, defaulting to a JSON value for `{}`.
+ *
+ * @template Schema - The schema to interpret before applying its own `enum`.
  */
 type SchemaType<Schema> = Schema extends { type: 'string' }
   ? string
@@ -83,6 +95,8 @@ type SchemaType<Schema> = Schema extends { type: 'string' }
 
 /**
  * Infers a value from a supported schema and applies literal enum constraints.
+ *
+ * @template Schema - A single option, object property, or array item schema.
  */
 type SchemaValue<Schema> = Schema extends { enum: readonly (infer Value)[] }
   ? SchemaType<Schema> & Value
@@ -90,6 +104,8 @@ type SchemaValue<Schema> = Schema extends { enum: readonly (infer Value)[] }
 
 /**
  * Checks for unsupported schema forms, including in child schemas.
+ *
+ * @template Schema - The schema or union of schemas to check for inference.
  */
 type UnsupportedSchema<Schema> = Schema extends
   | { $ref: unknown }
@@ -111,7 +127,9 @@ type UnsupportedSchema<Schema> = Schema extends
     : UnsupportedChildren<Schema>
 
 /**
- * Checks object and array child schemas supported by the inference helper.
+ * Checks nested schemas and rejects required keys missing from `properties`.
+ *
+ * @template Schema - The parent schema whose `properties` or `items` to check.
  */
 type UnsupportedChildren<Schema> = Schema extends {
   properties: infer Properties extends object
@@ -130,7 +148,8 @@ type UnsupportedChildren<Schema> = Schema extends {
  * option type. `defineTypedRuleFromSchema` requires defaults for the resulting
  * tuple so the rule can read each position directly.
  *
- * @template Schema - The literal positional schema. Unsupported forms resolve to `never`.
+ * @template Schema - The positional tuple. Arrays of unknown length and tuples
+ *   containing any unsupported schema resolve to `never`.
  */
 export type RuleSchemaOptions<Schema extends RuleTupleSchema> =
   number extends Schema['length']
@@ -141,6 +160,8 @@ export type RuleSchemaOptions<Schema extends RuleTupleSchema> =
 
 /**
  * Preserves the tuple positions when mapping each schema to an option value.
+ *
+ * @template Schema - The tuple already checked by `RuleSchemaOptions`.
  */
 type MapSchemaOptions<Schema extends readonly unknown[]> = {
   readonly [Index in keyof Schema]: SchemaValue<Schema[Index]>

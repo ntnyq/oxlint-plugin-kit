@@ -167,13 +167,15 @@ export type ImportedExpressionPath =
 
 /**
  * Traces a member expression or const alias, including object destructuring,
- * to its value import in the current file.
+ * to its value import in the current file. Destructuring supports nested
+ * object properties with static keys but excludes defaults and rest bindings.
  *
  * @param sourceCode - The current file's Oxlint source code with scope access.
  * @param node - The expression to resolve.
  * @returns The module specifier and member path. The path is empty for the
  *   imported namespace itself. Returns `undefined` when no value import can
  *   be traced statically.
+ *
  * @example
  * ```typescript
  * import { getImportedExpressionPath } from 'oxlint-plugin-kit'
@@ -257,6 +259,7 @@ export function getImportedExpressionPath(
  * @param node - The call or constructor to resolve.
  * @returns The module specifier and nonempty member path, or `undefined` if
  *   the callee cannot be traced or resolves to the namespace object itself.
+ *
  * @example
  * ```typescript
  * import { getImportedCalleePath } from 'oxlint-plugin-kit'

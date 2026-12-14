@@ -33,7 +33,7 @@ context.report({
 
 ## `getParenthesizedRange(sourceCode, node)`
 
-Returns the node's `[start, end]` range extended to include surrounding grouping parentheses. For the argument in `fn(((value)))`, the range covers `((value))`. Required delimiters such as call, parameter list, and control statement parentheses are excluded. Comments inside the range are included.
+Returns the node's `[start, end]` range extended to include surrounding grouping parentheses. For the argument in `fn(((value)))`, the range covers `((value))`. Required delimiters such as call, parameter list, and control statement parentheses are excluded. In TypeScript's `import pkg = require('pkg')`, the module literal's range covers only `'pkg'`. Comments inside the range are included.
 
 ## `getLintDirectives(sourceCode)`
 

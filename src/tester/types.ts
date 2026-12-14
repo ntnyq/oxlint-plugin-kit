@@ -1,6 +1,7 @@
 import type { RuleTester } from 'oxlint/plugins-dev'
 import type { WithMessageData } from '../rules/message-data'
 import type {
+  IsTypedRule,
   RuleMessageIdOf,
   RuleMessagesOf,
   RuleOptionsOf,
@@ -63,23 +64,50 @@ type WithTestOptions<TestCase, Definition> = {
 }
 
 /**
- * A native error or suggestion descriptor using the tested rule's message IDs.
+ * A tester assertion matches text or a message ID. Only ID assertions accept
+ * `data`. When supplied, the tester also checks the rendered message.
  *
  * @template Descriptor - The native error or suggestion descriptor.
  * @template Definition - The rule whose message IDs and templates the
  *   descriptor uses.
+ * @template Text - The `message` field on errors or `desc` on suggestions.
  */
-type TestDescriptor<Descriptor, Definition> = WithMessageData<
-  {
-    [Key in keyof Descriptor]: Key extends 'messageId'
-      ? RuleMessageIdOf<Definition>
-      : Key extends 'suggestions'
-        ? TestDescriptor<RuleTester.ErrorSuggestion, Definition>[] | null
-        : Descriptor[Key]
-  },
-  RuleMessagesOf<Definition>,
-  false
->
+type TestDescriptor<
+  Descriptor,
+  Definition,
+  Text extends keyof Descriptor,
+> = Descriptor &
+  (
+    | (Required<Pick<Descriptor, Text>> & { messageId?: never; data?: never })
+    | (Partial<Record<Text, never>> &
+        WithMessageData<
+          { messageId: RuleMessageIdOf<Definition> },
+          RuleMessagesOf<Definition>,
+          false
+        >)
+  )
+
+/**
+ * Narrows errors and their suggestions only for rules with type metadata.
+ *
+ * @template Definition - The rule that supplies message IDs and templates.
+ */
+type TestError<Definition> =
+  IsTypedRule<Definition> extends true
+    ? TestDescriptor<
+        Omit<RuleTester.Error, 'suggestions'>,
+        Definition,
+        'message'
+      > & {
+        /**
+         * Expected suggestions in report order. Use `null` to assert that there
+         * are none, or omit the field to skip this check.
+         */
+        suggestions?:
+          | TestDescriptor<RuleTester.ErrorSuggestion, Definition, 'desc'>[]
+          | null
+      }
+    : RuleTester.Error
 
 /**
  * Oxlint's valid and invalid cases with options, error IDs and suggestion IDs
@@ -94,15 +122,18 @@ export interface TestCases<Definition extends Rule = Rule> {
   valid: (string | WithTestOptions<RuleTester.ValidTestCase, Definition>)[]
 
   /**
-   * Cases that specify an error count or expected error details.
+   * Cases expected to report at least one diagnostic. Supply `output` when the
+   * rule changes the source.
    */
   invalid: (WithTestOptions<
     Omit<RuleTester.InvalidTestCase, 'errors'>,
     Definition
   > & {
-    errors:
-      | number
-      | (string | RegExp | TestDescriptor<RuleTester.Error, Definition>)[]
+    /**
+     * A positive diagnostic count or a nonempty list of expectations in source
+     * order. Strings and regular expressions match diagnostic text.
+     */
+    errors: number | (string | RegExp | TestError<Definition>)[]
   })[]
 }
 

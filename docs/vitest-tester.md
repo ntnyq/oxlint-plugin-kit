@@ -50,6 +50,6 @@ Registers the same suite using positional arguments and returns `void`. Pass the
 
 Both forms infer case option overrides and diagnostic and suggestion message IDs from typed rules. Required object options support partial overrides because Oxlint merges them with defaults. Supply complete values for optional options, optional object fields, array values, and union-typed values. Plain Oxlint rules use the native case types. For separately declared fixtures, use `TestCases<typeof rule>` or `RunOptions<typeof rule>` from the Vitest entry.
 
-An expected diagnostic or suggestion can use `messageId` alone to check its ID. To assert the rendered message too, supply `data` with the keys required by the corresponding literal template.
+For each expected diagnostic, specify either `message` or `messageId`. Each expected suggestion needs `output` and either `desc` or `messageId`. Use `messageId` alone to check the ID, or add `data` with the template's interpolation keys to check the rendered text too. Only assertions using `messageId` accept `data`.
 
-The [CLI integration test](../tests/oxlint.integration.test.ts) shows how to load a plugin through `jsPlugins`, enable a rule under a plugin alias, and assert the diagnostic and the file written by `oxlint --fix`.
+The [CLI integration test](https://github.com/ntnyq/oxlint-plugin-kit/blob/main/tests/oxlint.integration.test.ts) shows how to load a plugin through `jsPlugins`, enable a rule under a plugin alias, and assert the diagnostic and the file written by `oxlint --fix`.

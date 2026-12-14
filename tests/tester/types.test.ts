@@ -71,3 +71,42 @@ it('re-exports the tester case and run option types through the Vitest adapter',
     RuleTester.Config | null | undefined
   >()
 })
+
+it('accepts either a literal or a message ID in typed tester assertions', () => {
+  type Definition = TypedRule<readonly [], 'unexpected'>
+  type ErrorCase = Extract<
+    TestCases<Definition>['invalid'][number]['errors'],
+    unknown[]
+  >[number]
+  type Suggestion = NonNullable<
+    Exclude<ErrorCase, string | RegExp>['suggestions']
+  >[number]
+
+  expectTypeOf<{ message: RegExp; line: 1 }>().toExtend<ErrorCase>()
+  expectTypeOf<{
+    messageId: 'unexpected'
+    suggestions: null
+  }>().toExtend<ErrorCase>()
+  expectTypeOf<{
+    message: string
+    messageId: 'unexpected'
+  }>().not.toExtend<ErrorCase>()
+  expectTypeOf<{ message: string; data: {} }>().not.toExtend<ErrorCase>()
+  expectTypeOf<{ line: 1 }>().not.toExtend<ErrorCase>()
+  expectTypeOf<{ output: ''; desc: string }>().toExtend<Suggestion>()
+  expectTypeOf<{ output: ''; messageId: 'unexpected' }>().toExtend<Suggestion>()
+  expectTypeOf<{ output: '' }>().not.toExtend<Suggestion>()
+  expectTypeOf<{
+    output: ''
+    desc: string
+    messageId: 'unexpected'
+  }>().not.toExtend<Suggestion>()
+  expectTypeOf<{
+    output: ''
+    desc: string
+    data: {}
+  }>().not.toExtend<Suggestion>()
+  expectTypeOf<TestCases<Rule>['invalid'][number]['errors']>().toEqualTypeOf<
+    RuleTester.InvalidTestCase['errors']
+  >()
+})

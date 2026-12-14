@@ -7,8 +7,8 @@ import type { StaticValue } from './types'
  * @param expression - The template literal to assemble.
  * @param evaluateSubstitution - Resolves each interpolated expression.
  * @param [maxLength] - The maximum result length in UTF-16 code units. Omit it for no length cap.
- * @returns The assembled string, or `undefined` for unknown substitutions,
- *   unavailable cooked text, or a result that exceeds the length limit.
+ * @returns A wrapper containing the assembled string, or `undefined` for unknown
+ *   substitutions, unavailable cooked text, or a result over the length limit.
  *
  * @example
  * ```typescript

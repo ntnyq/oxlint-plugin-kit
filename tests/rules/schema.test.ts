@@ -39,6 +39,35 @@ it('maps schema positions to a readonly option tuple', () => {
   >().toBeNever()
 })
 
+it('preserves destructuring and array methods in both rule lifecycles', () => {
+  const definition = defineTypedRuleFromSchema({
+    meta: { schema: [{ type: 'boolean' }], defaultOptions: [true] },
+    create(context) {
+      const [enabled] = context.options
+      expectTypeOf(enabled).toEqualTypeOf<boolean>()
+      expectTypeOf(context.options).toEqualTypeOf<readonly [boolean]>()
+      context.options.forEach(value =>
+        expectTypeOf(value).toEqualTypeOf<boolean>(),
+      )
+      return {}
+    },
+    createOnce(context) {
+      return {
+        before() {
+          const [enabled] = context.options
+          expectTypeOf(context.options).toEqualTypeOf<readonly [boolean]>()
+          expectTypeOf(context.options.slice()).toEqualTypeOf<boolean[]>()
+          return enabled
+        },
+      }
+    },
+  })
+
+  expectTypeOf<RuleOptionsOf<typeof definition>>().toEqualTypeOf<
+    readonly [boolean]
+  >()
+})
+
 it('distinguishes open and closed objects and rejects non-inferable schemas', () => {
   expectTypeOf<
     RuleSchemaOptions<

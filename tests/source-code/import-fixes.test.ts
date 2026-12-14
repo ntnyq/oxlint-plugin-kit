@@ -83,6 +83,21 @@ run({
       errors: 1,
     },
     {
+      code: "import keep,{target}from'pkg'",
+      output: "import keep from'pkg'",
+      errors: 1,
+    },
+    {
+      code: "import 保留,{target,}from 'pkg'",
+      output: "import 保留 from 'pkg'",
+      errors: 1,
+    },
+    {
+      code: "import keep,{target}/* keep */from 'pkg'",
+      output: "import keep/* keep */from 'pkg'",
+      errors: 1,
+    },
+    {
       code: "import keep, { /* preserve */ target } from 'pkg'",
       output: null,
       errors: 1,
@@ -221,6 +236,47 @@ run({
       errors: 1,
     },
     {
+      code: "// @ts-expect-error\nimport { target, keep } from 'pkg'",
+      output: null,
+      errors: 1,
+    },
+    {
+      code: "// @ts-expect-error1\nimport { target, keep } from 'pkg'",
+      output: null,
+      errors: 1,
+    },
+    {
+      code: "// @ts-ignore\nimport target from 'pkg'",
+      output: null,
+      errors: 1,
+    },
+    {
+      code: "// @ts-expect-error\nexport {}; import target from 'pkg'",
+      output: null,
+      errors: 1,
+    },
+    {
+      code: "// @ts-ignore\nrun();\nimport target from 'pkg'",
+      output: "// @ts-ignore\nrun();\nimport 'pkg'",
+      errors: 1,
+    },
+    {
+      code: "import {\n  // @ts-expect-error\n  target,\n  keep,\n} from 'pkg'",
+      output: null,
+      errors: 1,
+    },
+    {
+      code: "import {\n  /** @ts-ignore */\n  keep, target\n} from 'pkg'",
+      output: null,
+      errors: 1,
+    },
+    {
+      code: "import {\n  // Mention @ts-ignore in a comment.\n  target, keep\n} from 'pkg'",
+      output:
+        "import {\n  // Mention @ts-ignore in a comment.\n   keep\n} from 'pkg'",
+      errors: 1,
+    },
+    {
       code: "// This comment mentions @ts-expect-error.\nimport type { target } from 'pkg'",
       output: '// This comment mentions @ts-expect-error.\nexport {};',
       errors: 1,
@@ -275,6 +331,11 @@ run({
   },
   valid: ['export {};\nconst local = 1'],
   invalid: [
+    {
+      code: "export {}; run()\nimport type A from 'a';\nimport type B from 'b'\n[0].map(run)",
+      output: 'export {}; run()\n;\n\n[0].map(run)',
+      errors: 2,
+    },
     {
       code: "import type A from 'a'\nimport type B from 'b'\nconst local = 1",
       output: '\nexport {};\nconst local = 1',

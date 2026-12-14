@@ -24,6 +24,15 @@ export type OxlintRuleOptions = Readonly<OxlintOptions>
 declare const ruleTypes: unique symbol
 
 /**
+ * Whether a rule carries this package's type metadata.
+ *
+ * @template Definition - The rule type to check for the `ruleTypes` key.
+ */
+export type IsTypedRule<Definition> = typeof ruleTypes extends keyof Definition
+  ? true
+  : false
+
+/**
  * An Oxlint rule that carries its option and message ID types.
  *
  * @template Options - The explicit options tuple, or `undefined` for Oxlint's
@@ -36,6 +45,10 @@ export type TypedRule<
   MessageId extends string = string,
   Messages extends Record<string, string> = Record<string, string>,
 > = Rule & {
+  /**
+   * Type information used by the rule and tester helpers. The definition
+   * helpers leave the runtime rule object unchanged.
+   */
   readonly [ruleTypes]?: {
     options: Options
     messageId: MessageId
@@ -113,6 +126,7 @@ type WithMessageId<
 
 /**
  * An Oxlint diagnostic whose message and suggestion IDs belong to the rule.
+ * When a template has known placeholders, supply each one in `data`.
  *
  * @template MessageId - The keys declared in the rule's `meta.messages`.
  * @template Messages - The inferred message templates, if available.
@@ -141,19 +155,22 @@ export interface RuleContext<
 > extends Omit<Context, 'options' | 'report'> {
   /**
    * The current file's deeply frozen rule options after Oxlint applies
-   * defaults.
+   * defaults. With `RuleContext<readonly [enabled: boolean]>`, `options[0]` is
+   * a boolean.
    */
   readonly options: DeepReadonly<Options>
 
   /**
    * Reports a diagnostic and checks its interpolation data against the selected
-   * message ID.
+   * message ID. For a union of IDs, supply the keys used by any of the possible
+   * messages.
    *
    * @example
-   *   Report a diagnostic using a message ID from the rule's metadata.
+   *   Report a diagnostic for the template `'Unexpected {{ name }}.'`.
    *   ```typescript
-   *   // Inside a DebuggerStatement visitor for a rule with an unexpectedDebugger message.
-   *   context.report({ node, messageId: 'unexpectedDebugger' })
+   *   // Inside an Identifier visitor for debug.
+   *   context.report({ node, messageId: 'unexpected', data: { name: node.name } })
+   *   // Reports "Unexpected debug."
    *   ```
    *
    * @template Id - The message ID selected by the diagnostic.

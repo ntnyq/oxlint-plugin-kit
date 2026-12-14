@@ -7,6 +7,33 @@ import type { SingleStringLiteral } from '../shared/types'
 type SourceToken = Token | Comment | null | undefined
 
 /**
+ * Checks whether a token can continue the previous expression across a line
+ * break when an intervening statement or expression is removed.
+ *
+ * @param token - The first token following the removed source.
+ * @returns Whether the token can prevent automatic semicolon insertion.
+ *
+ * @example
+ * ```typescript
+ * import { canContinueExpression } from './tokens'
+ *
+ * // Inside an ImportDeclaration visitor with [0].map(run) on the next line.
+ * const next = context.sourceCode.getTokenAfter(node)
+ * canContinueExpression(next) // true for the opening bracket
+ * ```
+ */
+export function canContinueExpression(
+  token: Token | null | undefined,
+): boolean {
+  return (
+    (token?.type === 'Template' && token.value.startsWith('`')) ||
+    token?.type === 'RegularExpression' ||
+    (isPunctuator(token) &&
+      ['(', '[', '+', '-', '<', '/'].includes(token.value))
+  )
+}
+
+/**
  * Checks for a punctuation token with the given text and narrows its value.
  *
  * @template Value - The punctuation text to match.
@@ -63,10 +90,11 @@ export function isPunctuator(
  * ```typescript
  * import { isPunctuator } from 'oxlint-plugin-kit'
  *
- * // Inside an ExpressionStatement visitor for value; with options: [';'].
- * const configuredDelimiter = context.options[0]
- * const delimiter = typeof configuredDelimiter === 'string' ? configuredDelimiter : undefined
- * isPunctuator(context.sourceCode.getLastToken(node), delimiter) // true
+ * // Inside an ExpressionStatement visitor for `value;`.
+ * const last = context.sourceCode.getLastToken(node)
+ * const endsWith = (delimiter?: string) => isPunctuator(last, delimiter)
+ * endsWith(';') // true
+ * endsWith(',') // false
  * ```
  */
 export function isPunctuator(

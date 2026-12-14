@@ -192,6 +192,7 @@ run({
         (target as number);
         ((target))?.method();
         type Module = import('target');
+        import pkg = require('target');
       `,
       settings: {
         ranges: [
@@ -213,6 +214,7 @@ run({
           '(target)',
           'target',
           '((target))',
+          "'target'",
           "'target'",
         ],
       },

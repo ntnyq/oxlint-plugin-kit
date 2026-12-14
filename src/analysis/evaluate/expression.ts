@@ -2,7 +2,11 @@ import type { ESTree } from '@oxlint/plugins'
 import { unwrapExpression } from '../ast/nodes'
 import { getBinaryValue } from './binary'
 import { getConditionalValue } from './conditional'
-import { evaluateWithinLimits, MAX_SCOPED_STRING_LENGTH } from './limits'
+import {
+  evaluateWithinLimits,
+  MAX_EVALUATION_DEPTH,
+  MAX_SCOPED_STRING_LENGTH,
+} from './limits'
 import { getLogicalValue } from './logical'
 import { getTemplateValue } from './template'
 import type { ScopedEvaluation, StaticValue } from './types'
@@ -13,7 +17,8 @@ import { getUnaryValue } from './unary'
  *
  * @param node - The expression to evaluate.
  * @param [evaluation] - The shared work budget and identifier resolver for scoped evaluation.
- * @returns The evaluated primitive, or `undefined` if evaluation cannot complete.
+ * @param [depth] - The number of enclosing expression visits, starting at zero.
+ * @returns The wrapped primitive, or `undefined` if evaluation cannot complete.
  *
  * @example
  * ```typescript
@@ -26,38 +31,49 @@ import { getUnaryValue } from './unary'
 export function evaluate(
   node: ESTree.Expression,
   evaluation?: ScopedEvaluation,
+  depth = 0,
 ): StaticValue | undefined {
+  if (depth >= MAX_EVALUATION_DEPTH) {
+    return undefined
+  }
+
   return evaluation
-    ? evaluateWithinLimits(node, evaluation, evaluateExpression)
-    : evaluateExpression(node)
+    ? evaluateWithinLimits(node, evaluation, (expression, state) =>
+        evaluateExpression(expression, depth, state),
+      )
+    : evaluateExpression(node, depth)
 }
 
 /**
- * Evaluates one node, keeping recursive calls inside the scoped work limit.
+ * Evaluates one node, charging children and const initializers at the next depth.
  *
  * @param node - The expression to unwrap and evaluate.
+ * @param depth - The number of enclosing expression visits.
  * @param [evaluation] - The scoped state to pass through recursive calls.
- * @returns The evaluated primitive, or `undefined` for unknown or unsupported syntax.
+ * @returns The wrapped primitive, or `undefined` for unknown or unsupported syntax.
  */
 function evaluateExpression(
   node: ESTree.Expression,
+  depth: number,
   evaluation?: ScopedEvaluation,
 ): StaticValue | undefined {
   const expression = unwrapExpression(node)
+  const evaluateChild = (child: ESTree.Expression) =>
+    evaluate(child, evaluation, depth + 1)
 
   switch (expression.type) {
     case 'Identifier':
-      return evaluation?.resolveIdentifier(expression)
+      return evaluation?.resolveIdentifier(expression, evaluateChild)
     case 'Literal':
       return 'regex' in expression ? undefined : { value: expression.value }
     case 'TemplateLiteral':
       return getTemplateValue(
         expression,
-        substitution => evaluate(substitution, evaluation),
+        evaluateChild,
         evaluation ? MAX_SCOPED_STRING_LENGTH : undefined,
       )
     case 'UnaryExpression': {
-      const result = evaluate(expression.argument, evaluation)
+      const result = evaluateChild(expression.argument)
 
       return result && getUnaryValue(expression.operator, result.value)
     }
@@ -69,8 +85,8 @@ function evaluateExpression(
         return undefined
       }
 
-      const left = evaluate(expression.left, evaluation)
-      const right = evaluate(expression.right, evaluation)
+      const left = evaluateChild(expression.left)
+      const right = evaluateChild(expression.right)
 
       return (
         left &&
@@ -79,13 +95,9 @@ function evaluateExpression(
       )
     }
     case 'LogicalExpression':
-      return getLogicalValue(expression, operand =>
-        evaluate(operand, evaluation),
-      )
+      return getLogicalValue(expression, evaluateChild)
     case 'ConditionalExpression':
-      return getConditionalValue(expression, operand =>
-        evaluate(operand, evaluation),
-      )
+      return getConditionalValue(expression, evaluateChild)
     default:
       return undefined
   }

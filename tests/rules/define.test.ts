@@ -167,6 +167,83 @@ it('returns the original schema-defined rule and infers its option tuple', () =>
 })
 
 const defineDebuggerRule = defineTypedRule<readonly [DebuggerOptions]>()
+const create = () => ({})
+
+it('allows empty and optional option tuples without defaults', () => {
+  const definition = { create }
+
+  expect(defineTypedRule<[]>()(definition)).toBe(definition)
+  expect(defineTypedRule<readonly []>()(definition)).toBe(definition)
+  expect(defineTypedRule<[enabled?: boolean]>()(definition)).toBe(definition)
+  expect(defineTypedRule<readonly [enabled?: boolean]>()(definition)).toBe(
+    definition,
+  )
+
+  // @ts-expect-error -- A required mutable tuple still needs defaults.
+  defineTypedRule<[enabled: boolean]>()(definition)
+})
+
+it('requires a schema that accepts options for nonempty defaults', () => {
+  const define = defineTypedRule<readonly [boolean]>()
+
+  defineTypedRule({ meta: { schema: [], defaultOptions: [] }, create })
+  const unchecked = define({
+    meta: { schema: false, defaultOptions: [true] },
+    create,
+  })
+  expect(unchecked.meta?.schema).toBe(false)
+  define({
+    meta: {
+      schema: { type: 'array', items: { type: 'boolean' } },
+      defaultOptions: [true],
+    },
+    create,
+  })
+
+  const invalid = {
+    meta: { schema: [], defaultOptions: [true] },
+    create,
+  } as const
+  // @ts-expect-error -- An empty positional schema accepts no defaults.
+  defineTypedRule(invalid)
+  // @ts-expect-error -- The curried form has the same schema requirements.
+  define(invalid)
+  // @ts-expect-error -- Inline empty arrays must not match an object schema.
+  defineTypedRule({ meta: { schema: [], defaultOptions: [true] }, create })
+
+  const tooMany = {
+    meta: { schema: [{ type: 'boolean' }], defaultOptions: [true, false] },
+    create,
+  } as const
+  // @ts-expect-error -- The shorthand defines a maximum option count.
+  defineTypedRule(tooMany)
+  const withMessages = {
+    ...tooMany,
+    meta: { ...tooMany.meta, messages: { unexpected: 'Unexpected.' } },
+  }
+  // @ts-expect-error -- Message inference must not bypass the position check.
+  defineTypedRule(withMessages)
+  // @ts-expect-error -- Explicit tuples must respect that maximum too.
+  defineTypedRule<readonly [boolean, boolean], never>(tooMany)
+  defineTypedRule<[boolean, boolean?]>()({
+    // @ts-expect-error -- The second optional entry has a default but no schema.
+    meta: { schema: [{}], defaultOptions: [true, false] },
+    create,
+  })
+  defineTypedRule({
+    // @ts-expect-error -- A full schema describes the array of options.
+    meta: { schema: { type: 'boolean' }, defaultOptions: [true] },
+    create,
+  })
+  defineTypedRule({
+    meta: { schema: [{}, {}], defaultOptions: [true] },
+    create,
+  })
+  defineTypedRule<[boolean, boolean?]>()({
+    meta: { schema: [{}], defaultOptions: [true] },
+    create,
+  })
+})
 
 it('types optional rule options and requires defaults for required options', () => {
   const rule = defineTypedRule<readonly [DebuggerOptions?]>()({

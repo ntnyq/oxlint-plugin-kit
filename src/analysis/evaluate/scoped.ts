@@ -10,7 +10,7 @@ import type { ScopedEvaluation, StaticValue } from './types'
  *
  * @param node - The expression to evaluate using lexical bindings.
  * @param sourceCode - Scope access for the current file.
- * @returns The known primitive, or `undefined` if resolution fails or exceeds a limit.
+ * @returns The wrapped primitive, or `undefined` if resolution fails or exceeds a limit.
  *
  * @example
  * ```typescript
@@ -30,8 +30,16 @@ export function evaluateScoped(
     resolveIdentifier,
   }
 
+  /**
+   * Reuses the result of each eligible const initializer within this evaluation.
+   *
+   * @param identifier - The identifier to resolve in its lexical scope.
+   * @param evaluateInitializer - Visits an uncached initializer one level deeper.
+   * @returns The wrapped value, or `undefined` for an unsafe or unknown binding.
+   */
   function resolveIdentifier(
     identifier: NodeOfType<'Identifier'>,
+    evaluateInitializer: (node: ESTree.Expression) => StaticValue | undefined,
   ): StaticValue | undefined {
     const reference = findReference(sourceCode, identifier)
     const definition = getEarlierConstDefinition(
@@ -47,8 +55,9 @@ export function evaluateScoped(
       return undefined
     }
 
+    // Use has() because a failed evaluation also caches `undefined`.
     if (!values.has(definition.init)) {
-      values.set(definition.init, evaluate(definition.init, evaluation))
+      values.set(definition.init, evaluateInitializer(definition.init))
     }
 
     return values.get(definition.init)

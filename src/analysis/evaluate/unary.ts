@@ -6,7 +6,8 @@ import type { StaticValue } from './types'
  *
  * @param operator - The unary operator to apply.
  * @param value - The evaluated operand.
- * @returns The evaluated result, or `undefined` for unsupported operations such as unary plus on a BigInt.
+ * @returns The wrapped result, including `{ value: undefined }` for `void`.
+ *   Unsupported operations such as unary plus on a BigInt return `undefined`.
  *
  * @example
  * ```typescript

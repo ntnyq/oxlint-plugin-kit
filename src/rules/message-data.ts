@@ -32,6 +32,8 @@ type Whitespace =
 
 /**
  * Removes whitespace from both ends of a placeholder name.
+ *
+ * @template Text - The text between the opening and closing double braces.
  */
 type Trim<Text extends string> = Text extends `${Whitespace}${infer Rest}`
   ? Trim<Rest>
@@ -41,6 +43,8 @@ type Trim<Text extends string> = Text extends `${Whitespace}${infer Rest}`
 
 /**
  * Extracts names matched by Oxlint's `{{...}}` interpolation.
+ * If a name contains a brace, scanning resumes at the second opening brace
+ * so a valid placeholder inside malformed text can still match.
  *
  * @template Text - The remaining message text to scan.
  * @template Names - The placeholder names collected so far.
@@ -61,13 +65,17 @@ type PlaceholderNames<
   : Names
 
 /**
- * Message IDs carried by a literal or widened message map.
+ * Converts numeric message keys to strings and excludes symbol keys.
+ *
+ * @template Messages - The rule's message map, which may have widened keys.
  */
 export type MessageIdFor<Messages> =
   `${Extract<keyof Messages, string | number>}`
 
 /**
- * Interpolation keys by the string ID used by Oxlint, including numeric object keys.
+ * Maps each stringified message ID to the placeholder names in its template.
+ *
+ * @template Messages - Literal templates from the rule's `meta.messages`.
  */
 type PlaceholdersById<Messages extends Record<string, string>> = {
   [
@@ -78,6 +86,8 @@ type PlaceholdersById<Messages extends Record<string, string>> = {
 /**
  * Message-specific interpolation values, excluding `undefined` because
  * Oxlint leaves the placeholder in the rendered message for that value.
+ *
+ * @template Names - The union of keys required in the diagnostic's `data`.
  */
 type PlaceholderData<Names extends string> = Record<
   Names,

@@ -1,7 +1,18 @@
 import type { ESTree, Fix, Fixer, SourceCode, Span } from '@oxlint/plugins'
 import { removeCommaSeparatedItem, removeSeparatedItem } from './list-fixes'
 import type { FixSourceCode } from './list-fixes'
-import { getTokenSpan, isComment, isPunctuator } from './tokens'
+import {
+  canContinueExpression,
+  getTokenSpan,
+  isComment,
+  isPunctuator,
+} from './tokens'
+
+/**
+ * Matches TypeScript suppression directives at the start of a comment line.
+ * TypeScript recognizes these prefixes even without a trailing word boundary.
+ */
+const TS_SUPPRESSION = /^[\t */]*@ts-(?:expect-error|ignore)/mu
 
 /**
  * Controls module loading when removing an import specifier.
@@ -33,18 +44,14 @@ function isInlineTypeImport(
  * @param fixer - The Oxlint fixer that creates the edits.
  * @param sourceCode - Token and comment access for checking the deletion.
  * @param declaration - The import statement to remove.
- * @returns The edits in source order, or `undefined` if comments or a
- *   TypeScript suppression prevent a safe removal.
+ * @returns The edits in source order, or `undefined` if comments prevent a safe removal.
  */
 function removeImportDeclaration(
   fixer: Fixer,
   sourceCode: FixSourceCode,
   declaration: ESTree.ImportDeclaration,
 ): Fix[] | undefined {
-  if (
-    sourceCode.getCommentsInside(declaration).length > 0 ||
-    hasTypeScriptSuppression(sourceCode, declaration)
-  ) {
+  if (sourceCode.getCommentsInside(declaration).length > 0) {
     return undefined
   }
 
@@ -97,34 +104,42 @@ function removeImportDeclaration(
 }
 
 /**
- * Detects a preceding TypeScript suppression that may become unused or move to another line.
+ * Detects TypeScript suppressions that may become unused or change targets.
  *
  * @param sourceCode - Token access that includes comments.
  * @param declaration - The import that may be covered by a suppression.
- * @returns Whether the preceding comments contain a suppression on an earlier line.
+ * @returns Whether a suppression precedes the import or appears inside it.
  */
 function hasTypeScriptSuppression(
   sourceCode: FixSourceCode,
   declaration: ESTree.ImportDeclaration,
 ): boolean {
-  const startLine = declaration.loc.start.line
+  // A directive covers the entire next line, even with multiple statements on it.
+  const { line, column } = declaration.loc.start
+  const offset = declaration.range[0] - column
+  const start = { line, column: 0 }
+  const lineStart: Span = {
+    start: offset,
+    end: offset,
+    range: [offset, offset],
+    loc: { start, end: start },
+  }
 
   for (
-    let comment = sourceCode.getTokenBefore(declaration, {
+    let comment = sourceCode.getTokenBefore(lineStart, {
       includeComments: true,
     });
     isComment(comment);
     comment = sourceCode.getTokenBefore(comment, { includeComments: true })
   ) {
-    if (
-      comment.loc.end.line < startLine &&
-      /^[\t */]*@ts-(?:expect-error|ignore)\b/mu.test(comment.value)
-    ) {
+    if (comment.loc.end.line < line && TS_SUPPRESSION.test(comment.value)) {
       return true
     }
   }
 
-  return false
+  return sourceCode
+    .getCommentsInside(declaration)
+    .some(comment => TS_SUPPRESSION.test(comment.value))
 }
 
 /**
@@ -142,13 +157,14 @@ function getImportDeclarationRemoval(
 ): Fix {
   const before = sourceCode.getTokenBefore(declaration)
   const after = sourceCode.getTokenAfter(declaration)
+  // A concurrent fix may rely on this import's semicolon to start a new statement.
   const needsBoundary =
     before &&
     !isPunctuator(before, ';') &&
-    (after?.type === 'Template' ||
-      after?.type === 'RegularExpression' ||
-      (isPunctuator(after) &&
-        ['(', '[', '+', '-', '<', '/'].includes(after.value)))
+    !isPunctuator(before, '{') &&
+    after &&
+    (canContinueExpression(after) ||
+      isPunctuator(sourceCode.getTokenBefore(after), ';'))
 
   return needsBoundary ||
     (after?.type === 'String' && wouldCreateDirective(declaration, after))
@@ -198,6 +214,7 @@ function wouldCreateDirective(
  * Removes a binding from an ES module import. By default, removing the sole
  * binding from a regular value import leaves a side-effect import. A deletion
  * that would remove the last module marker leaves an empty export.
+ * A TypeScript suppression before or inside the import prevents any edit.
  *
  * @param fixer - The Oxlint fixer supplied to the report's fix callback.
  * @param sourceCode - The current file's source code with token and comment access.
@@ -205,6 +222,7 @@ function wouldCreateDirective(
  * @param [options] - Whether to preserve module loading when removing a value binding.
  * @returns The edits in source order, or `undefined` if the specifier is not
  *   part of an import or no safe edit is available under the selected policy.
+ *
  * @example
  * ```typescript
  * import { removeImportSpecifier } from 'oxlint-plugin-kit'
@@ -228,7 +246,8 @@ export function removeImportSpecifier(
 
   if (
     declaration.type !== 'ImportDeclaration' ||
-    !declaration.specifiers.includes(specifier)
+    !declaration.specifiers.includes(specifier) ||
+    hasTypeScriptSuppression(sourceCode, declaration)
   ) {
     return undefined
   }
@@ -293,6 +312,7 @@ export function removeImportSpecifier(
 
     for (const removal of removals) {
       replacement += sourceCode.text.slice(position, removal.range[0])
+      replacement += removal.text
       position = removal.range[1]
     }
 

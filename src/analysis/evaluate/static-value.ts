@@ -6,12 +6,14 @@ import type { StaticValue } from './types'
 /**
  * Evaluates supported primitive expressions. With scope access, it can also
  * follow earlier const initializers for plain identifier bindings.
+ * Both forms limit nesting depth. Scoped evaluation also limits the number
+ * of expression visits, string length, and BigInt magnitude.
  *
  * @param node - The AST expression to evaluate.
  * @param sourceCode - The current file's source code, or `undefined` to
  *   evaluate without resolving bindings.
  * @returns A wrapper containing the known primitive, which can itself be
- *   `undefined`. A bare `undefined` means evaluation failed.
+ *   `undefined`. A bare `undefined` means evaluation failed or exceeded a limit.
  *
  * @example
  * ```typescript
@@ -30,7 +32,8 @@ export function getStaticValue(
  * Evaluates supported expressions without resolving identifier bindings.
  *
  * @param node - The AST expression to evaluate.
- * @returns A wrapper for the known primitive, or `undefined` if evaluation fails.
+ * @returns A wrapper for the known primitive, or `undefined` if evaluation
+ *   fails or exceeds the nesting depth limit.
  *
  * @example
  * ```typescript

@@ -54,7 +54,7 @@ export const noThrowString = defineTypedRule({
 
 ## Documentation
 
-See the [documentation](./docs/README.md) for rule definitions, API reference, and Vitest examples.
+See the [documentation](https://github.com/ntnyq/oxlint-plugin-kit/blob/main/docs/README.md) for rule definitions, API reference, and Vitest examples.
 
 ## References
 

@@ -10,7 +10,11 @@
 | `defineTypedRule<Options, MessageId>(rule)` | Explicit option list or tuple | Explicit string type          |
 | `defineTypedRule<Options>()(rule)`          | Explicit option list or tuple | Inferred from `meta.messages` |
 
-Required options tuple entries need values in `meta.defaultOptions`, and nonempty defaults need a `meta.schema`. Oxlint applies defaults and validates user options against that schema. Read file-specific values such as `context.options` and `context.sourceCode` in `create`, a `createOnce` hook, or a visitor.
+Required tuple entries need values in `meta.defaultOptions`. Empty tuples and tuples with only optional entries can omit defaults, whether mutable or readonly.
+
+For nonempty defaults, provide a positional schema with an entry for each default, or a full schema describing the options array. Use `as const` on a separately declared positional schema to preserve its length. TypeScript checks the positions it can infer from the defaults or the required entries of an explicit options tuple. Oxlint validates the final option count and values at runtime, including optional entries and variable-length lists. Setting `schema: false` disables validation.
+
+Read file-specific values such as `context.options` and `context.sourceCode` in `create`, a `createOnce` hook, or a visitor.
 
 The direct and curried forms infer interpolation keys from literal messages. A message like `'Unexpected {{ name }}.'` requires `data: { name: ... }` when reported by ID, including in suggestions. Rules using explicit message IDs or widened strings keep Oxlint's usual `data` type.
 
