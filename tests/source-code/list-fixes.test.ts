@@ -58,8 +58,9 @@ run({
           report({
             node: item,
             messageId: 'remove',
-            fix: fixer =>
-              removeCommaSeparatedItem(fixer, sourceCode, item, items),
+            fix(fixer) {
+              return removeCommaSeparatedItem(fixer, sourceCode, item, items)
+            },
           })
         }
       }
@@ -371,8 +372,9 @@ run({
           report({
             node: item,
             messageId: 'remove',
-            fix: fixer =>
-              removeSeparatedItem(fixer, sourceCode, item, separator),
+            fix(fixer) {
+              return removeSeparatedItem(fixer, sourceCode, item, separator)
+            },
           })
         },
       }

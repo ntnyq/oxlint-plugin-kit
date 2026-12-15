@@ -32,7 +32,9 @@ run({
               assert.equal(state, evaluation)
               assert.equal(state.remaining, 0)
 
-              return { value: undefined }
+              return {
+                value: undefined,
+              }
             },
           )
 
@@ -58,7 +60,9 @@ run({
               evaluateWithinLimits(
                 expression,
                 { remaining: 1, resolveIdentifier },
-                () => ({ value }),
+                () => ({
+                  value,
+                }),
               ),
               { value },
             )
@@ -73,7 +77,9 @@ run({
               evaluateWithinLimits(
                 expression,
                 { remaining: 1, resolveIdentifier },
-                () => ({ value }),
+                () => ({
+                  value,
+                }),
               ),
               undefined,
             )

@@ -84,7 +84,11 @@ it('accepts an explicit message ID with native or curried options', () => {
   const definition = {
     meta: { messages: { unexpected: 'Unexpected debugger.' } },
     create: () => ({}),
-    createOnce: () => ({ before: () => false }),
+    createOnce() {
+      return {
+        before: () => false,
+      }
+    },
   }
 
   const native = defineTypedRule<'unexpected'>(definition)
@@ -191,6 +195,7 @@ it('requires a schema that accepts options for nonempty defaults', () => {
     meta: { schema: false, defaultOptions: [true] },
     create,
   })
+
   expect(unchecked.meta?.schema).toBe(false)
   define({
     meta: {
@@ -204,6 +209,7 @@ it('requires a schema that accepts options for nonempty defaults', () => {
     meta: { schema: [], defaultOptions: [true] },
     create,
   } as const
+
   // @ts-expect-error -- An empty positional schema accepts no defaults.
   defineTypedRule(invalid)
   // @ts-expect-error -- The curried form has the same schema requirements.
@@ -215,12 +221,14 @@ it('requires a schema that accepts options for nonempty defaults', () => {
     meta: { schema: [{ type: 'boolean' }], defaultOptions: [true, false] },
     create,
   } as const
+
   // @ts-expect-error -- The shorthand defines a maximum option count.
   defineTypedRule(tooMany)
   const withMessages = {
     ...tooMany,
     meta: { ...tooMany.meta, messages: { unexpected: 'Unexpected.' } },
   }
+
   // @ts-expect-error -- Message inference must not bypass the position check.
   defineTypedRule(withMessages)
   // @ts-expect-error -- Explicit tuples must respect that maximum too.

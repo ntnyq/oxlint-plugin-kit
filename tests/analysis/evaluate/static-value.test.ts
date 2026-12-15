@@ -18,6 +18,7 @@ run({
       return {
         ExpressionStatement({ expression }) {
           const expected = settings['safe'] ? { value: 1 } : undefined
+
           assert.deepEqual(getStaticValue(expression), expected)
           assert.deepEqual(getStaticValue(expression, sourceCode), expected)
           assert.equal(hasSideEffect(expression), !settings['safe'])

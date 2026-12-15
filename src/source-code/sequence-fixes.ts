@@ -15,6 +15,7 @@ function wouldExposeReference(
   remaining: ESTree.Expression,
 ): boolean {
   const value = unwrapExpression(remaining)
+
   if (
     value.type !== 'Identifier' &&
     value.type !== 'MemberExpression' &&
@@ -24,11 +25,13 @@ function wouldExposeReference(
   }
 
   let expression: ESTree.Expression = sequence
+
   while (isExpressionWrapper(expression.parent)) {
     expression = expression.parent
   }
 
   const parent = expression.parent
+
   return (
     (parent.type === 'CallExpression' && parent.callee === expression) ||
     (parent.type === 'TaggedTemplateExpression' && parent.tag === expression) ||
@@ -74,6 +77,7 @@ export function isUnsafeSequenceRemoval(
 
   if (sequence.expressions.length === 2) {
     const remaining = sequence.expressions[1 - index]
+
     // A lone string at the start of a statement can become a directive.
     if (
       remaining &&
@@ -91,6 +95,7 @@ export function isUnsafeSequenceRemoval(
   }
 
   const next = sourceCode.getTokenAfter(comma)
+
   if (!next) {
     return true
   }
@@ -125,6 +130,7 @@ export function isUnsafeSequenceRemoval(
 
   // The new first expression could continue the preceding statement.
   const before = sourceCode.getTokenBefore(statement)
+
   return (
     !!before &&
     !isPunctuator(before, ';') &&

@@ -19,8 +19,10 @@ run({
         },
         'Program:exit'() {
           const first = uses[0]
+
           assert(first)
           const binding = findReference(sourceCode, first)?.resolved
+
           assert(binding)
 
           let scans = 0
@@ -28,6 +30,7 @@ run({
             ...binding,
             get references() {
               scans++
+
               return binding.references
             },
           }
@@ -35,8 +38,10 @@ run({
           // Check the early reference last, after caching the write check.
           for (const use of uses.toReversed()) {
             const definition = getEarlierConstDefinition(variable, use)
+
             assert.equal(!!definition, use !== first && !settings['written'])
           }
+
           assert.equal(scans, 1)
         },
       }
@@ -66,9 +71,11 @@ run({
             const variable = findVariable(sourceCode.getScope(node), node.name)
 
             assert.equal(variable, reference.resolved ?? undefined)
+
             if (node.name === 'local' && !reference.init) {
               assert.equal(variable?.defs[0]?.type, 'Parameter')
             }
+
             localUses.push(node.name)
           }
         },

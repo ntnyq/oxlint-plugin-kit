@@ -44,19 +44,23 @@ it('preserves destructuring and array methods in both rule lifecycles', () => {
     meta: { schema: [{ type: 'boolean' }], defaultOptions: [true] },
     create(context) {
       const [enabled] = context.options
+
       expectTypeOf(enabled).toEqualTypeOf<boolean>()
       expectTypeOf(context.options).toEqualTypeOf<readonly [boolean]>()
       context.options.forEach(value =>
         expectTypeOf(value).toEqualTypeOf<boolean>(),
       )
+
       return {}
     },
     createOnce(context) {
       return {
         before() {
           const [enabled] = context.options
+
           expectTypeOf(context.options).toEqualTypeOf<readonly [boolean]>()
           expectTypeOf(context.options.slice()).toEqualTypeOf<boolean[]>()
+
           return enabled
         },
       }

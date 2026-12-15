@@ -36,7 +36,7 @@ export function run<Definition extends Rule>({
   rule,
   config,
   ...tests
-}: RunOptions<Definition>): void {
+}: RunOptions<Definition>) {
   runClassic(name, rule, tests, config)
 }
 
@@ -67,7 +67,7 @@ export function runClassic<Definition extends Rule>(
   rule: Definition,
   tests: TestCases<NoInfer<Definition>>,
   config?: RuleTester.Config | null,
-): void {
+) {
   withVitestHooks(() => new RuleTester(config).run(name, rule, tests))
 }
 
@@ -77,7 +77,7 @@ export function runClassic<Definition extends Rule>(
  *
  * @param register - The callback to run before restoring the previous hooks.
  */
-function withVitestHooks(register: () => void): void {
+function withVitestHooks(register: () => void) {
   const previousDescribe = RuleTester.describe
   const previousIt = RuleTester.it
   let previousItOnly: RuleTester.ItFn | undefined

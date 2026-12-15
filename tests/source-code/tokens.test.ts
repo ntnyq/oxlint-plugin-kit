@@ -50,6 +50,7 @@ run({
         Program(node) {
           const first = sourceCode.getFirstToken(node)
           const last = sourceCode.getLastToken(node)
+
           assert(first && last)
 
           assert.deepEqual(getTokenSpan(first, last), {

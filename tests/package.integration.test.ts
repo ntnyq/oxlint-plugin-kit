@@ -28,6 +28,7 @@ afterAll(() => {
 
 function checkTypes(filename: string) {
   const config = join(directory, 'tsconfig.json')
+
   writeFileSync(
     config,
     JSON.stringify({
@@ -61,6 +62,7 @@ it('preserves schema tuples and typed assertions across the package entry points
   const example = guide.match(
     /```ts\s+(import \{ defineTypedRuleFromSchema \}.*?)```/su,
   )?.[1]
+
   expect(example).toBeDefined()
   writeFileSync(
     join(directory, 'consumer.ts'),
@@ -84,6 +86,7 @@ it('keeps simultaneous TSX fixes parseable and preserves suppressed imports', ()
   const config = join(directory, 'oxlint.json')
   const suppressed =
     "import {\n  // @ts-expect-error\n  missing,\n  value,\n} from './values.js'"
+
   writeFileSync(
     join(directory, 'values.ts'),
     'export default 1; export const target = 2, value = 3',
@@ -136,8 +139,10 @@ it('keeps simultaneous TSX fixes parseable and preserves suppressed imports', ()
 
   checkTypes('source.tsx')
   const args = [oxlint, '-c', config, '--fix', '--format=json', source]
+
   for (let pass = 0; pass < 2; pass++) {
     const lint = spawnSync(process.execPath, args, { encoding: 'utf8' })
+
     expect({ status: lint.status, stderr: lint.stderr }).toEqual({
       status: 1,
       stderr: '',

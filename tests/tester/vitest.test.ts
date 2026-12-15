@@ -144,6 +144,7 @@ it('restores all RuleTester hooks when registration throws', () => {
   const nativeIt = Object.assign(vi.fn<typeof originalIt>(), {
     only: vi.fn<typeof originalIt>(),
   })
+
   RuleTester.it = nativeIt
   const nativeItOnly = RuleTester.itOnly
   const registration = vi

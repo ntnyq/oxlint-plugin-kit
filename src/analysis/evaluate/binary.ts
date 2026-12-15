@@ -18,21 +18,33 @@ function getBigIntBinaryValue(
 ): StaticValue | undefined {
   switch (operator) {
     case '+':
-      return { value: left + right }
+      return {
+        value: left + right,
+      }
     case '-':
-      return { value: left - right }
+      return {
+        value: left - right,
+      }
     case '*':
-      return { value: left * right }
+      return {
+        value: left * right,
+      }
     case '/':
       return right === 0n ? undefined : { value: left / right }
     case '%':
       return right === 0n ? undefined : { value: left % right }
     case '&':
-      return { value: left & right }
+      return {
+        value: left & right,
+      }
     case '|':
-      return { value: left | right }
+      return {
+        value: left | right,
+      }
     case '^':
-      return { value: left ^ right }
+      return {
+        value: left ^ right,
+      }
     default:
       return undefined
   }
@@ -62,20 +74,30 @@ export function getBinaryValue(
 ): StaticValue | undefined {
   switch (operator) {
     case '==':
-      return { value: left == right }
+      return {
+        value: left == right,
+      }
     case '!=':
-      return { value: left != right }
+      return {
+        value: left != right,
+      }
     case '===':
-      return { value: left === right }
+      return {
+        value: left === right,
+      }
     case '!==':
-      return { value: left !== right }
+      return {
+        value: left !== right,
+      }
   }
 
   if (
     operator === '+' &&
     (typeof left === 'string' || typeof right === 'string')
   ) {
-    return { value: String(left) + String(right) }
+    return {
+      value: String(left) + String(right),
+    }
   }
 
   // Keep strings and BigInts intact for the relational operators' native coercion.
@@ -88,13 +110,21 @@ export function getBinaryValue(
 
   switch (operator) {
     case '<':
-      return { value: leftOperand < rightOperand }
+      return {
+        value: leftOperand < rightOperand,
+      }
     case '<=':
-      return { value: leftOperand <= rightOperand }
+      return {
+        value: leftOperand <= rightOperand,
+      }
     case '>':
-      return { value: leftOperand > rightOperand }
+      return {
+        value: leftOperand > rightOperand,
+      }
     case '>=':
-      return { value: leftOperand >= rightOperand }
+      return {
+        value: leftOperand >= rightOperand,
+      }
   }
 
   if (typeof left === 'bigint' || typeof right === 'bigint') {
@@ -108,29 +138,53 @@ export function getBinaryValue(
 
   switch (operator) {
     case '+':
-      return { value: leftNumber + rightNumber }
+      return {
+        value: leftNumber + rightNumber,
+      }
     case '-':
-      return { value: leftNumber - rightNumber }
+      return {
+        value: leftNumber - rightNumber,
+      }
     case '*':
-      return { value: leftNumber * rightNumber }
+      return {
+        value: leftNumber * rightNumber,
+      }
     case '/':
-      return { value: leftNumber / rightNumber }
+      return {
+        value: leftNumber / rightNumber,
+      }
     case '%':
-      return { value: leftNumber % rightNumber }
+      return {
+        value: leftNumber % rightNumber,
+      }
     case '**':
-      return { value: leftNumber ** rightNumber }
+      return {
+        value: leftNumber ** rightNumber,
+      }
     case '<<':
-      return { value: leftNumber << rightNumber }
+      return {
+        value: leftNumber << rightNumber,
+      }
     case '>>':
-      return { value: leftNumber >> rightNumber }
+      return {
+        value: leftNumber >> rightNumber,
+      }
     case '>>>':
-      return { value: leftNumber >>> rightNumber }
+      return {
+        value: leftNumber >>> rightNumber,
+      }
     case '&':
-      return { value: leftNumber & rightNumber }
+      return {
+        value: leftNumber & rightNumber,
+      }
     case '|':
-      return { value: leftNumber | rightNumber }
+      return {
+        value: leftNumber | rightNumber,
+      }
     case '^':
-      return { value: leftNumber ^ rightNumber }
+      return {
+        value: leftNumber ^ rightNumber,
+      }
     default:
       return undefined
   }

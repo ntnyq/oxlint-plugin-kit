@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-`oxlint-plugin-kit` provides TypeScript types and utilities for writing Oxlint JavaScript plugins. `src/index.ts` defines the main public API. Place AST, scope, and static-value helpers in `src/analysis/`, typed rule definitions in `src/rules/`, and token, comment, and fix helpers in `src/source-code/`. Shared type utilities live in `src/shared/`. `src/tester/vitest.ts` backs the public `oxlint-plugin-kit/vitest-tester` entry point. Tests live in `tests/`, API guides in `docs/`, and the repository’s local Oxlint rules in `scripts/oxlint.ts`.
+`oxlint-plugin-kit` provides TypeScript types and utilities for writing Oxlint JavaScript plugins. `src/index.ts` defines the main public API. Place AST, scope, and static-value helpers in `src/analysis/`, typed rule definitions in `src/rules/`, and token, comment, and fix helpers in `src/source-code/`. Shared type utilities live in `src/shared/`. `src/tester/vitest.ts` backs the public `oxlint-plugin-kit/vitest-tester` entry point. Tests live in `tests/` and API guides in `docs/`.
 
 ## Build, Test, and Development Commands
 
@@ -13,11 +13,11 @@
 
 ## Coding Style & Naming Conventions
 
-Use strict TypeScript and ESM. Follow Oxfmt’s two-space indentation, single quotes, trailing commas, and semicolon-free style. Use kebab-case filenames, camelCase functions, and PascalCase types. Use `import type` and `export type` for type-only symbols. Follow the local multiline JSDoc rule for top-level declarations in files such as `types.ts`.
+Use strict TypeScript and ESM. Follow Oxfmt’s two-space indentation, single quotes, trailing commas, and semicolon-free style. Use kebab-case filenames, camelCase functions, and PascalCase types. Use `import type` and `export type` for type-only symbols. Follow the `ntnyq/require-top-level-jsdoc` rule for top-level declarations in files such as `types.ts`.
 
 ## Testing Guidelines
 
-Mirror the paths under `src/` for module suites, such as `tests/analysis/scope.test.ts`. Put local rule tests in `tests/scripts/` and cross-module CLI integration tests at the root of `tests/`. For rule changes, cover valid and invalid code, diagnostics, and exact fix output where applicable. Exercise JavaScript and TypeScript inputs and cover `create` and `createOnce` when behavior depends on the rule lifecycle. Use Vitest’s `expectTypeOf` for public type inference. CI has no numeric coverage threshold.
+Mirror the paths under `src/` for module suites, such as `tests/analysis/scope.test.ts`. Put cross-module CLI integration tests at the root of `tests/`. For rule changes, cover valid and invalid code, diagnostics, and exact fix output where applicable. Exercise JavaScript and TypeScript inputs and cover `create` and `createOnce` when behavior depends on the rule lifecycle. Use Vitest’s `expectTypeOf` for public type inference. CI has no numeric coverage threshold.
 
 ## Commit & Pull Request Guidelines
 

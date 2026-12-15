@@ -52,5 +52,7 @@ export function getTemplateValue(
     }
   }
 
-  return { value: text }
+  return {
+    value: text,
+  }
 }

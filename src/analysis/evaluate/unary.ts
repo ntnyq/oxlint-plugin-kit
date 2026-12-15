@@ -22,17 +22,27 @@ export function getUnaryValue(
 ): StaticValue | undefined {
   switch (operator) {
     case '!':
-      return { value: !value }
+      return {
+        value: !value,
+      }
     case 'typeof':
-      return { value: value === null ? 'object' : typeof value }
+      return {
+        value: value === null ? 'object' : typeof value,
+      }
     case 'void':
-      return { value: undefined }
+      return {
+        value: undefined,
+      }
     case '+':
       return typeof value === 'bigint' ? undefined : { value: Number(value) }
     case '-':
-      return { value: typeof value === 'bigint' ? -value : -Number(value) }
+      return {
+        value: typeof value === 'bigint' ? -value : -Number(value),
+      }
     case '~':
-      return { value: typeof value === 'bigint' ? ~value : ~Number(value) }
+      return {
+        value: typeof value === 'bigint' ? ~value : ~Number(value),
+      }
     default:
       return undefined
   }
