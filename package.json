@@ -37,6 +37,10 @@
       "types": "./dist/index.d.mts",
       "default": "./dist/index.mjs"
     },
+    "./vue": {
+      "types": "./dist/vue.d.mts",
+      "default": "./dist/vue.mjs"
+    },
     "./vitest-tester": {
       "types": "./dist/vitest-tester.d.mts",
       "default": "./dist/vitest-tester.mjs"
@@ -72,8 +76,8 @@
     "npm-run-all2": "^9.1.0",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.98.0",
-    "tsdown": "^0.23.10",
-    "typescript": "^7.1.1-rc",
+    "tsdown": "^0.23.11",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   },
   "peerDependencies": {
@@ -92,5 +96,5 @@
     "*.{js,ts,mjs,tsx}": "oxlint --fix --no-error-on-unmatched-pattern",
     "*": "oxfmt --no-error-on-unmatched-pattern"
   },
-  "packageManager": "pnpm@12.29.0"
+  "packageManager": "pnpm@12.30.1"
 }

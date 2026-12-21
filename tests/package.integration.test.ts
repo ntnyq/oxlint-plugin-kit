@@ -16,7 +16,7 @@ const oxlint = join(root, 'node_modules/oxlint/bin/oxlint')
 let directory: string
 
 beforeAll(async () => {
-  // Resolve dependencies from the checkout and both entry points from a fresh build.
+  // Resolve dependencies from the checkout and all entry points from a fresh build.
   directory = mkdtempSync(join(import.meta.dirname, '.package-'))
   copyFileSync(join(root, 'package.json'), join(directory, 'package.json'))
   await build({ outDir: join(directory, 'dist'), logLevel: 'silent' })
@@ -159,5 +159,114 @@ it('keeps simultaneous TSX fixes parseable and preserves suppressed imports', ()
       ].join('\n'),
     )
     checkTypes('source.tsx')
+  }
+})
+
+it('isolates Vue guide rules across script blocks and files', () => {
+  const guide = readFileSync(join(root, 'docs/vue.md'), 'utf8')
+  const [example, options] = Array.from(
+    guide.matchAll(/```ts\s+(.*?)```/gsu),
+    match => match[1],
+  )
+
+  expect(example).toBeDefined()
+  expect(options).toBeDefined()
+  writeFileSync(join(directory, 'vue-rule.ts'), String(example))
+  writeFileSync(join(directory, 'vue-options.ts'), String(options))
+  checkTypes('vue-rule.ts')
+  checkTypes('vue-options.ts')
+
+  const plugin = join(directory, 'vue-plugin.mjs')
+  const config = join(directory, 'vue.json')
+  const code = [
+    '<template>{{ ref() }}</template>',
+    '<script lang="ts">',
+    "import { ref as r } from 'vue'",
+    'const count = r(0)',
+    '</script>',
+    '<script setup lang="ts">',
+    'const value = defineModel<string>()',
+    "const named = defineModel<number>('count')",
+    '</script>',
+  ].join('\n')
+
+  const normal = `<script lang="ts">
+    import { defineComponent, ref as r } from 'vue'
+    const defineModel = () => r(0)
+    defineModel()
+    export default (defineComponent(() => null, { name: 'Normal' }) as Component) satisfies Component
+  </script>`
+  const setup = `<script setup>
+    import { ref as r } from 'other'
+    r(0)
+    defineModel()
+  </script>`
+  const files = Object.entries({
+    'App.vue': code,
+    'Normal.vue': normal,
+    'Setup.vue': setup,
+    'Template.vue': '<template>{{ defineModel() }}</template>',
+  }).map(([filename, contents]) => {
+    const path = join(directory, filename)
+
+    writeFileSync(path, contents)
+
+    return path
+  })
+
+  writeFileSync(
+    plugin,
+    `import { checkScript } from './vue-rule.ts'
+    import { checkOptions } from './vue-options.ts'
+    export default { meta: { name: 'fixture' }, rules: { script: checkScript, options: checkOptions } }
+  `,
+  )
+  writeFileSync(
+    config,
+    JSON.stringify({
+      plugins: [],
+      jsPlugins: [plugin],
+      categories: { correctness: 'off' },
+      rules: { 'fixture/script': 'error', 'fixture/options': 'error' },
+    }),
+  )
+  const lint = spawnSync(
+    process.execPath,
+    [oxlint, '-c', config, '--threads=1', '--format=json', ...files],
+    { encoding: 'utf8' },
+  )
+
+  expect({ status: lint.status, stderr: lint.stderr }).toEqual({
+    status: 1,
+    stderr: '',
+  })
+  const { diagnostics } = JSON.parse(lint.stdout)
+
+  expect(diagnostics).toHaveLength(5)
+
+  for (const [filename, rule, message, offset] of [
+    ['App.vue', 'script', 'Review this ref.', code.indexOf('r(0)')],
+    ['App.vue', 'script', 'Use a named model.', code.indexOf('defineModel')],
+    ['Normal.vue', 'script', 'Review this ref.', normal.indexOf('r(0)')],
+    [
+      'Normal.vue',
+      'options',
+      'Review component options.',
+      normal.indexOf('{ name:'),
+    ],
+    ['Setup.vue', 'script', 'Use a named model.', setup.indexOf('defineModel')],
+  ] as const) {
+    expect(diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: `fixture(${rule})`,
+        filename: expect.stringContaining(filename),
+        message,
+        labels: [
+          expect.objectContaining({
+            span: expect.objectContaining({ offset }),
+          }),
+        ],
+      }),
+    )
   }
 })

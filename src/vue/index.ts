@@ -1,0 +1,5 @@
+export { getVueApiCall, isVueApiCall, isVueFile } from './api-call'
+export { getVueCompilerMacro, isVueCompilerMacro } from './compiler-macro'
+export type { VueCompilerMacro } from './compiler-macro'
+export { getVueComponentOptions } from './component-options'
+export { getDefineEmits, getDefineModel, getDefineProps } from './declarations'
