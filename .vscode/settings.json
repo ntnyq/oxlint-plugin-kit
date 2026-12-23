@@ -21,6 +21,7 @@
     "tsdown",
     "tsgo",
     "unrs",
+    "unshadowed",
     "vite",
     "vitepress",
     "vitest"

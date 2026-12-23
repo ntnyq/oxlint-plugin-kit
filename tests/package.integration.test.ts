@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import {
   copyFileSync,
+  existsSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -12,10 +13,20 @@ import { afterAll, beforeAll, expect, it } from 'vitest'
 
 const root = join(import.meta.dirname, '..')
 const tsc = join(root, 'node_modules/typescript/bin/tsc')
-const oxlint = join(root, 'node_modules/oxlint/bin/oxlint')
+
+const consumer = process.env['OXLINT_CONSUMER_DIR']
+const oxlint = join(consumer ?? root, 'node_modules/oxlint/bin/oxlint')
+
 let directory: string
 
 beforeAll(async () => {
+  if (consumer) {
+    // Resolve both the packed entry points and Oxlint from the consumer project.
+    directory = mkdtempSync(join(consumer, '.package-'))
+
+    return
+  }
+
   // Resolve dependencies from the checkout and all entry points from a fresh build.
   directory = mkdtempSync(join(import.meta.dirname, '.package-'))
   copyFileSync(join(root, 'package.json'), join(directory, 'package.json'))
@@ -57,18 +68,45 @@ function checkTypes(filename: string) {
   })
 }
 
-it('preserves schema tuples and typed assertions across the package entry points', () => {
+function getTesterSuite() {
   const guide = readFileSync(join(root, 'docs/rules.md'), 'utf8')
   const example = guide.match(
     /```ts\s+(import \{ defineTypedRuleFromSchema \}.*?)```/su,
   )?.[1]
 
   expect(example).toBeDefined()
+
+  return `
+    ${example}
+    import { run, runClassic } from 'oxlint-plugin-kit/vitest-tester'
+    import type { RunOptions, TestCases } from 'oxlint-plugin-kit/vitest-tester'
+
+    const cases: TestCases<typeof noDebugger> = {
+      valid: [{ code: 'debugger;', options: [false] }],
+      invalid: [{ code: 'debugger;', errors: [{ messageId: 'unexpected' }] }],
+    }
+    const options: RunOptions<typeof noDebugger> = {
+      name: 'no-debugger', rule: noDebugger, ...cases,
+    }
+    run(options)
+    runClassic('no-debugger-classic', noDebugger, cases)
+  `
+}
+
+it('preserves schema tuples and typed assertions across the package entry points', () => {
+  expect.hasAssertions()
   writeFileSync(
     join(directory, 'consumer.ts'),
     `
-    ${example}
-    import type { TestCases } from 'oxlint-plugin-kit/vitest-tester'
+    ${getTesterSuite()}
+    import type { RuleTester } from 'oxlint/plugins-dev'
+    declare const nativeRule: Parameters<RuleTester['run']>[1]
+    runClassic('native', nativeRule, { valid: [], invalid: [] })
+    // @ts-expect-error -- The schema expects a boolean.
+    runClassic('wrong-option', noDebugger, { valid: [{ code: '', options: [1] }], invalid: [] })
+    // @ts-expect-error -- Only declared message IDs are accepted.
+    run({ ...options, invalid: [{ code: '', errors: [{ messageId: 'unknown' }] }] })
+
     type Errors = TestCases<typeof noDebugger>['invalid'][number]['errors']
     const valid: Errors = [{ messageId: 'unexpected' }]
     // @ts-expect-error -- The message and its ID are mutually exclusive.
@@ -78,6 +116,28 @@ it('preserves schema tuples and typed assertions across the package entry points
   `,
   )
   checkTypes('consumer.ts')
+})
+
+it('runs valid and invalid cases with run and runClassic', () => {
+  writeFileSync(join(directory, 'rule.test.ts'), getTesterSuite())
+  const report = join(directory, 'report.json')
+  const vitest = join(consumer ?? root, 'node_modules/vitest/vitest.mjs')
+  const result = spawnSync(
+    process.execPath,
+    [vitest, 'run', 'rule.test.ts', '--reporter=json', '--outputFile', report],
+    { cwd: directory, encoding: 'utf8' },
+  )
+
+  const output = existsSync(report) ? readFileSync(report, 'utf8') : ''
+
+  if (result.status !== 0) {
+    throw result.error ?? new Error(result.stderr + result.stdout + output)
+  }
+
+  expect(JSON.parse(output)).toMatchObject({
+    numTotalTests: 4,
+    numPassedTests: 4,
+  })
 })
 
 it('keeps simultaneous TSX fixes parseable and preserves suppressed imports', () => {
@@ -185,6 +245,7 @@ it('isolates Vue guide rules across script blocks and files', () => {
     'const count = r(0)',
     '</script>',
     '<script setup lang="ts">',
+    'r(1)', // The import alias belongs to the other script block.
     'const value = defineModel<string>()',
     "const named = defineModel<number>('count')",
     '</script>',

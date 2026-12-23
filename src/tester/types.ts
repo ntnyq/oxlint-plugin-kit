@@ -1,3 +1,4 @@
+import type { Rule as PluginRule } from '@oxlint/plugins'
 import type { RuleTester } from 'oxlint/plugins-dev'
 import type { WithMessageData } from '../rules/message-data'
 import type {
@@ -9,9 +10,10 @@ import type {
 import type { IsUnion } from '../shared/types'
 
 /**
- * A rule accepted by the installed Oxlint RuleTester.
+ * The kit and older Oxlint testers can use different AST declarations. Accept
+ * rules from either source without losing the inferred definition.
  */
-export type Rule = Parameters<RuleTester['run']>[1]
+export type Rule = PluginRule | Parameters<RuleTester['run']>[1]
 
 /**
  * The option list accepted by Oxlint's tester.

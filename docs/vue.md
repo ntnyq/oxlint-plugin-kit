@@ -39,7 +39,9 @@ export const checkScript = defineTypedRule({
 
 `isVueFile(filename)` checks for a literal `.vue` suffix. The other helpers also work on JavaScript and TypeScript snippets and leave filename filtering to the rule.
 
-Oxlint 1.98 exposes each inline `<script>` and `<script setup>` block as a separate program. Each visitor sees only the current script's text, imports and bindings. The AST does not identify the setup attribute or expose the template or styles. A template-only component has no script program to visit.
+The Vue helpers use the same minimum Oxlint version as the main entry point (1.94.0).
+
+Oxlint exposes each inline `<script>` and `<script setup>` block as a separate program. Each visitor sees only the current script's text, imports and bindings. The AST does not identify the setup attribute or expose the template or styles. A template-only component has no script program to visit.
 
 ## Calls
 

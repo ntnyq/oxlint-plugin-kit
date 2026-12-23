@@ -50,3 +50,29 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build
       - run: pnpm run test
+
+  package-compat:
+    name: Package / Oxlint 1.94.0
+    runs-on: ubuntu-latest
+    needs: [check]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+      - name: Install the packed kit with Oxlint 1.94.0
+        run: |
+          consumer=$(mktemp -d)
+          npm pack --pack-destination "$consumer"
+          cd "$consumer"
+          echo '{"private":true,"type":"module"}' > package.json
+          npm install --no-audit --no-fund ./oxlint-plugin-kit-*.tgz oxlint@1.94.0 vitest@5.1.2
+          echo "OXLINT_CONSUMER_DIR=$consumer" >> "$GITHUB_ENV"
+      - run: pnpm test tests/package.integration.test.ts --run
