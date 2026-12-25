@@ -1,4 +1,5 @@
 import type {
+  Definition,
   ESTree,
   Reference,
   Scope,
@@ -94,6 +95,26 @@ export function findReference(
 }
 
 /**
+ * Narrow the scope manager's generic definition to a const declarator.
+ *
+ * @param definition Binding definition at the reference site.
+ * @returns Whether the binding belongs to a const declaration.
+ */
+export function isConstDefinition(
+  definition: Definition | undefined,
+): definition is Definition & {
+  node: ESTree.VariableDeclarator
+  parent: ESTree.VariableDeclaration & { kind: 'const' }
+} {
+  return (
+    definition?.type === 'Variable' &&
+    definition.node.type === 'VariableDeclarator' &&
+    definition.parent?.type === 'VariableDeclaration' &&
+    definition.parent.kind === 'const'
+  )
+}
+
+/**
  * Finds the initializer of an unambiguous const binding declared before the reference.
  *
  * @param variable - The binding resolved by the scope manager.
@@ -129,10 +150,7 @@ export function getEarlierConstDefinition(
   const definition = variable.defs[0]
 
   if (
-    definition?.type !== 'Variable' ||
-    definition.parent?.type !== 'VariableDeclaration' ||
-    definition.parent.kind !== 'const' ||
-    definition.node.type !== 'VariableDeclarator' ||
+    !isConstDefinition(definition) ||
     !definition.node.init ||
     definition.node.range[1] > reference.range[0] ||
     hasNonInitialWrite(variable)
@@ -176,4 +194,43 @@ export function findVariable(
   }
 
   return undefined
+}
+
+/**
+ * Requires the reference to run in the declaration's enclosing region.
+ * Hoisted functions can be called before a later const is initialized.
+ *
+ * @param declarator - The const declarator whose initializer would be evaluated.
+ * @param identifier - The reference to that binding.
+ * @returns Whether the reference reaches the declaration region without crossing
+ *   a function declaration or a `with` statement.
+ */
+export function isWithinInitializedRegion(
+  declarator: ESTree.VariableDeclarator,
+  identifier: NodeOfType<'Identifier'>,
+): boolean {
+  let region = declarator.parent.parent
+
+  if (region?.type === 'ExportNamedDeclaration') {
+    region = region.parent
+  }
+
+  for (
+    let parent: ESTree.Node | null = identifier.parent;
+    parent;
+    parent = parent.parent
+  ) {
+    if (parent === region) {
+      return true
+    }
+
+    if (
+      parent.type === 'FunctionDeclaration' ||
+      parent.type === 'WithStatement'
+    ) {
+      return false
+    }
+  }
+
+  return false
 }

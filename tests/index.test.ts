@@ -2,6 +2,7 @@ import { expect, expectTypeOf, it } from 'vitest'
 import * as api from '../src'
 import {
   findAncestor,
+  getExecutionOwner,
   isNodeOfType,
   unwrapExpression,
 } from '../src/analysis/ast/nodes'
@@ -17,7 +18,12 @@ import {
 import type { ImportBinding } from '../src/analysis/imports/bindings'
 import * as importPaths from '../src/analysis/imports/paths'
 import { getStaticPropertyName } from '../src/analysis/property-name'
-import { findReference, findVariable } from '../src/analysis/scope'
+import { getConstInitializer, resolveExpression } from '../src/analysis/resolve'
+import {
+  findReference,
+  findVariable,
+  isConstDefinition,
+} from '../src/analysis/scope'
 import { hasSideEffect } from '../src/analysis/side-effects'
 import { defineTypedRule, defineTypedRuleFromSchema } from '../src/rules/define'
 import type * as rule from '../src/rules/types'
@@ -43,7 +49,9 @@ it('re-exports the public runtime functions from their source modules', () => {
     findAncestor,
     findReference,
     findVariable,
+    getConstInitializer,
     getDeclarationJsdoc,
+    getExecutionOwner,
     getFunctionHeadLocation,
     getImportBinding,
     getImportReferences,
@@ -57,12 +65,14 @@ it('re-exports the public runtime functions from their source modules', () => {
     getStaticValue,
     hasSideEffect,
     isComment,
+    isConstDefinition,
     isNodeOfType,
     isPunctuator,
     isWriteTarget,
     removeCommaSeparatedItem,
     removeImportSpecifier,
     removeSeparatedItem,
+    resolveExpression,
     unwrapExpression,
   })
 })

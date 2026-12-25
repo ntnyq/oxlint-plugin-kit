@@ -1,6 +1,10 @@
 import type { ESTree, SourceCode } from '@oxlint/plugins'
 import type { NodeOfType } from '../ast/types'
-import { findReference, getEarlierConstDefinition } from '../scope'
+import {
+  findReference,
+  getEarlierConstDefinition,
+  isWithinInitializedRegion,
+} from '../scope'
 import { evaluate } from './expression'
 import { MAX_SCOPED_STEPS } from './limits'
 import type { ScopedEvaluation, StaticValue } from './types'
@@ -64,43 +68,4 @@ export function evaluateScoped(
   }
 
   return evaluate(node, evaluation)
-}
-
-/**
- * Requires the reference to run in the declaration's enclosing region.
- * Hoisted functions can be called before a later const is initialized.
- *
- * @param declarator - The const declarator whose initializer would be evaluated.
- * @param identifier - The reference to that binding.
- * @returns Whether the reference reaches the declaration region without crossing
- *   a function declaration or a `with` statement.
- */
-function isWithinInitializedRegion(
-  declarator: ESTree.VariableDeclarator,
-  identifier: NodeOfType<'Identifier'>,
-): boolean {
-  let region = declarator.parent.parent
-
-  if (region?.type === 'ExportNamedDeclaration') {
-    region = region.parent
-  }
-
-  for (
-    let parent: ESTree.Node | null = identifier.parent;
-    parent;
-    parent = parent.parent
-  ) {
-    if (parent === region) {
-      return true
-    }
-
-    if (
-      parent.type === 'FunctionDeclaration' ||
-      parent.type === 'WithStatement'
-    ) {
-      return false
-    }
-  }
-
-  return false
 }

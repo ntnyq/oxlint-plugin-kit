@@ -56,3 +56,15 @@ The helper returns `undefined` for unresolved or ambiguous bindings, type-only o
 ## `getImportedExpressionPath(sourceCode, expression)`
 
 Applies the same tracing to any `ESTree.Expression`. Pass an initializer such as `api.run` in `const handler = api.run`, an argument such as `api.run` in `register(api.run)`, or an expression in an export. The result is an `ImportedExpressionPath | undefined`. A reference to the namespace object itself has an empty path, as in `{ source: 'pkg', path: [] }` for `api` after `import * as api from 'pkg'`.
+
+## `isConstDefinition(definition)`
+
+Narrows a scope definition to a variable declarator with a `const` parent. This includes destructuring and loop bindings. Check the initializer separately.
+
+## `getConstInitializer(identifier, sourceCode)` and `resolveExpression(expression, sourceCode)`
+
+Given `const options = { enabled: true }; const alias = options; use(alias)`, calling `getConstInitializer` on the argument returns the identifier `options`. Calling `resolveExpression` follows both bindings and returns the original object expression, preserving its source range.
+
+Both helpers remove parentheses and TypeScript wrappers and preserve optional chains. They follow a single earlier plain `const` definition in the same execution owner and initialization region. They skip directly exported declarations, destructuring, and bindings with subsequent or prior writes outside initialization. Except for primitive literals, template literals, and unary expressions, the binding must have a single read. This avoids following an object that another reference might mutate.
+
+If a binding fails these checks, `getConstInitializer` returns `undefined` and `resolveExpression` stops at the current expression. Alias traversal stops after 256 steps.

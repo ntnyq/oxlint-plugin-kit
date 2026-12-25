@@ -214,3 +214,29 @@ export function unwrapExpression(
 
   return expression
 }
+
+/**
+ * Find the program or function that owns a node’s execution.
+ *
+ * @param node AST node whose execution context is needed.
+ * @returns The nearest enclosing execution owner or the root reached by
+ *   traversal.
+ */
+export function getExecutionOwner(node: ESTree.Node): ESTree.Node {
+  let current = node
+
+  while (current.parent) {
+    current = current.parent
+
+    if (
+      current.type === 'Program' ||
+      current.type === 'FunctionDeclaration' ||
+      current.type === 'FunctionExpression' ||
+      current.type === 'ArrowFunctionExpression'
+    ) {
+      return current
+    }
+  }
+
+  return current
+}

@@ -1,5 +1,6 @@
 export {
   findAncestor,
+  getExecutionOwner,
   isNodeOfType,
   unwrapExpression,
 } from './analysis/ast/nodes'
@@ -24,7 +25,12 @@ export type {
   ImportedExpressionPath,
 } from './analysis/imports/paths'
 export { getStaticPropertyName } from './analysis/property-name'
-export { findReference, findVariable } from './analysis/scope'
+export { getConstInitializer, resolveExpression } from './analysis/resolve'
+export {
+  findReference,
+  findVariable,
+  isConstDefinition,
+} from './analysis/scope'
 export { hasSideEffect } from './analysis/side-effects'
 export { defineTypedRule, defineTypedRuleFromSchema } from './rules/define'
 export type {

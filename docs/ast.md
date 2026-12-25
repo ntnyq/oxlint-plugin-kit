@@ -34,6 +34,10 @@ if (isNodeOfType(node.init, 'Identifier')) {
 
 Walks up from the parent of an `ESTree.Node` and returns the nearest ancestor with the given `NodeType` as `NodeOfType<Type>`. Returns `undefined` when no ancestor matches.
 
+## `getExecutionOwner(node)`
+
+Returns the nearest enclosing function or program. The search starts at the parent, so passing a function node returns its outer owner. Passing the program returns the program itself.
+
 ## `isWriteTarget(member)`
 
 Checks whether a member is assigned, updated, deleted, or used as a loop or destructuring target. In `obj.inner.x = value`, only `obj.inner.x` is written. In `({ [obj.key]: obj.x = obj.default } = input)`, only `obj.x` is written. For identifier writes, use `findReference(sourceCode, identifier)?.isWrite()`.
