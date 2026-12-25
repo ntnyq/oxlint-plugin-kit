@@ -63,3 +63,7 @@ BigInt exponentiation and shifts, unsupported operations, and operations that wo
 ## `hasSideEffect(node)`
 
 Returns `true` if evaluating an `ESTree.Expression` may have an effect, throw, or cannot be classified. It returns `false` for expressions known to be safe to evaluate, such as primitive literals and array literals whose elements are safe to evaluate. Array and object nesting counts toward the same depth limit as `getStaticValue`. Exceeding that limit returns `true`.
+
+## `getStaticString(node, sourceCode?)`
+
+Uses `getStaticValue` and returns only string results, including the empty string. Numbers, other primitives and unknown expressions return `undefined`. Pass scope information to resolve constants in expressions such as template substitutions.

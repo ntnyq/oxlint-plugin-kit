@@ -8,6 +8,7 @@ import {
 import type * as ast from '../src/analysis/ast/types'
 import { isWriteTarget } from '../src/analysis/ast/write-target'
 import { getStaticValue } from '../src/analysis/evaluate/static-value'
+import { getStaticString } from '../src/analysis/evaluate/string'
 import type { StaticValue } from '../src/analysis/evaluate/types'
 import {
   getImportBinding,
@@ -52,6 +53,7 @@ it('re-exports the public runtime functions from their source modules', () => {
     getLintDirectives,
     getParenthesizedRange,
     getStaticPropertyName,
+    getStaticString,
     getStaticValue,
     hasSideEffect,
     isComment,

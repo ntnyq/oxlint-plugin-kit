@@ -5,6 +5,8 @@ export {
 } from './analysis/ast/nodes'
 export type { LiteralOf, NodeOfType, NodeType } from './analysis/ast/types'
 export { isWriteTarget } from './analysis/ast/write-target'
+export { getStaticValue } from './analysis/evaluate/static-value'
+export { getStaticString } from './analysis/evaluate/string'
 export type { StaticValue } from './analysis/evaluate/types'
 export {
   getImportBinding,
@@ -24,7 +26,6 @@ export type {
 export { getStaticPropertyName } from './analysis/property-name'
 export { findReference, findVariable } from './analysis/scope'
 export { hasSideEffect } from './analysis/side-effects'
-export { getStaticValue } from './analysis/evaluate/static-value'
 export { defineTypedRule, defineTypedRuleFromSchema } from './rules/define'
 export type {
   OxlintRuleOptions,
