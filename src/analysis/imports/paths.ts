@@ -61,11 +61,7 @@ export function getImportedCallee(
   sourceCode: Pick<SourceCode, 'getScope'>,
   node: ESTree.CallExpression | ESTree.NewExpression,
 ): ImportedCallee | undefined {
-  const expression = unwrapExpression(node.callee)
-  const callee =
-    expression.type === 'ChainExpression'
-      ? unwrapExpression(expression.expression)
-      : expression
+  const callee = unwrapExpression(node.callee, { unwrapChain: true })
 
   if (callee.type !== 'Identifier' && callee.type !== 'MemberExpression') {
     return undefined
@@ -196,12 +192,7 @@ export function getImportedExpressionPath(
   let target = node
 
   while (true) {
-    const expression = unwrapExpression(target)
-
-    if (expression.type === 'ChainExpression') {
-      target = expression.expression
-      continue
-    }
+    const expression = unwrapExpression(target, { unwrapChain: true })
 
     if (expression.type === 'MemberExpression') {
       const key = getStaticPropertyName(expression, sourceCode)

@@ -6,6 +6,7 @@ import {
   unwrapExpression,
 } from '../src/analysis/ast/nodes'
 import type * as ast from '../src/analysis/ast/types'
+import { isWriteTarget } from '../src/analysis/ast/write-target'
 import { getStaticValue } from '../src/analysis/evaluate/static-value'
 import type { StaticValue } from '../src/analysis/evaluate/types'
 import {
@@ -56,6 +57,7 @@ it('re-exports the public runtime functions from their source modules', () => {
     isComment,
     isNodeOfType,
     isPunctuator,
+    isWriteTarget,
     removeCommaSeparatedItem,
     removeImportSpecifier,
     removeSeparatedItem,

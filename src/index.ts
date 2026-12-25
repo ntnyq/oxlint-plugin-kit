@@ -4,6 +4,7 @@ export {
   unwrapExpression,
 } from './analysis/ast/nodes'
 export type { LiteralOf, NodeOfType, NodeType } from './analysis/ast/types'
+export { isWriteTarget } from './analysis/ast/write-target'
 export type { StaticValue } from './analysis/evaluate/types'
 export {
   getImportBinding,

@@ -152,10 +152,11 @@ export function isExpressionWrapper(
 }
 
 /**
- * Removes parentheses and TypeScript expression wrappers, preserving optional chains.
+ * Removes parentheses and TypeScript expression wrappers, preserving optional chains by default.
  *
  * @template Node - The input node type, preserved for nodes without wrappers.
  * @param node - The AST node to unwrap.
+ * @param options - Set `unwrapChain` to remove optional chain wrappers too.
  * @returns The innermost node after removing supported wrappers.
  *
  * @example
@@ -169,7 +170,24 @@ export function isExpressionWrapper(
  */
 export function unwrapExpression<Node extends ESTree.Node>(
   node: Node,
+  options?: { unwrapChain?: false },
 ): Node extends ExpressionWrapper ? UnwrappedExpression : Node
+
+/** Removes chain wrappers while retaining the optional flags on inner nodes. */
+export function unwrapExpression<Node extends ESTree.Node>(
+  node: Node,
+  options: { unwrapChain: true },
+): Node extends ExpressionWrapper | ESTree.ChainExpression
+  ? Exclude<UnwrappedExpression, ESTree.ChainExpression>
+  : Node
+
+/** Accepts a runtime option whose value is unknown at compile time. */
+export function unwrapExpression<Node extends ESTree.Node>(
+  node: Node,
+  options?: { unwrapChain?: boolean },
+): Node extends ExpressionWrapper | ESTree.ChainExpression
+  ? UnwrappedExpression
+  : Node
 
 /**
  * Follows the inner expression of each supported wrapper.
@@ -177,10 +195,20 @@ export function unwrapExpression<Node extends ESTree.Node>(
  * @param node - The AST node to start from.
  * @returns The first node outside the supported wrapper types.
  */
-export function unwrapExpression(node: ESTree.Node): ESTree.Node {
+export function unwrapExpression(
+  node: ESTree.Node,
+  options?: { unwrapChain?: boolean },
+): ESTree.Node {
   let expression = node
 
-  while (isExpressionWrapper(expression)) {
+  while (
+    isExpressionWrapper(expression) ||
+    expression.type === 'ChainExpression'
+  ) {
+    if (expression.type === 'ChainExpression' && !options?.unwrapChain) {
+      break
+    }
+
     expression = expression.expression
   }
 

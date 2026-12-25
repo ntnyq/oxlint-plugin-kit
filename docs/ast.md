@@ -34,9 +34,15 @@ if (isNodeOfType(node.init, 'Identifier')) {
 
 Walks up from the parent of an `ESTree.Node` and returns the nearest ancestor with the given `NodeType` as `NodeOfType<Type>`. Returns `undefined` when no ancestor matches.
 
-## `unwrapExpression(node)`
+## `isWriteTarget(member)`
+
+Checks whether a member is assigned, updated, deleted, or used as a loop or destructuring target. In `obj.inner.x = value`, only `obj.inner.x` is written. In `({ [obj.key]: obj.x = obj.default } = input)`, only `obj.x` is written. For identifier writes, use `findReference(sourceCode, identifier)?.isWrite()`.
+
+## `unwrapExpression(node, options?)`
 
 Accepts an `ESTree.Node` and removes enclosing parentheses and TypeScript wrappers such as assertions, non-null assertions, instantiation expressions, and `satisfies` expressions. It preserves optional chains and keeps the input type for nodes without supported wrappers.
+
+Pass `{ unwrapChain: true }` to also remove `ChainExpression` wrappers. For `obj?.x`, the result is a `MemberExpression` whose `optional` flag remains set.
 
 ## `getStaticPropertyName(node, sourceCode?)`
 
