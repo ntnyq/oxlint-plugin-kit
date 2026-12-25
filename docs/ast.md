@@ -109,3 +109,16 @@ if (call?.name === 'abort') {
 ```
 
 For `controller.abort?.()`, the call is optional and the member access is unconditional. Parentheses and TypeScript wrappers around the callee are removed. Private names, dynamic keys, standalone calls and detached calls such as `(0, obj.run)()` return `undefined`.
+
+## `getFunctionReturnExpression(node)`
+
+Returns the original expression for a concise arrow function or the argument of a final `return` in a function declaration, function expression or arrow function. Only directives and `const` declarations may precede the return. The helper preserves TypeScript wrappers and source ranges.
+
+| Input                                    | Result            |
+| ---------------------------------------- | ----------------- |
+| `() => ({ enabled: true })`              | Object expression |
+| `function f() { const x = 1; return x }` | Identifier `x`    |
+| `() => { if (flag) return a; return b }` | `undefined`       |
+| `() => { return }`                       | `undefined`       |
+
+For async functions and generators, the expression describes the written return argument. Check `node.async` and `node.generator` when reasoning about promises or iterators.

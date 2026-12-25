@@ -1,5 +1,6 @@
 export { getMemberCall } from './analysis/ast/calls'
 export type { MemberCall } from './analysis/ast/calls'
+export { getFunctionReturnExpression } from './analysis/ast/functions'
 export {
   findAncestor,
   getExecutionOwner,

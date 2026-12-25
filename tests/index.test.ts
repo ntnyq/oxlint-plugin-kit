@@ -2,6 +2,7 @@ import { expect, expectTypeOf, it } from 'vitest'
 import * as api from '../src'
 import { getMemberCall } from '../src/analysis/ast/calls'
 import type { MemberCall } from '../src/analysis/ast/calls'
+import { getFunctionReturnExpression } from '../src/analysis/ast/functions'
 import {
   findAncestor,
   getExecutionOwner,
@@ -65,6 +66,7 @@ it('re-exports the public runtime functions from their source modules', () => {
     getDeclarationJsdoc,
     getExecutionOwner,
     getFunctionHeadLocation,
+    getFunctionReturnExpression,
     getGlobalName,
     getImportBinding,
     getImportReferences,
