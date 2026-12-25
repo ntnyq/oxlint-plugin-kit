@@ -5,20 +5,54 @@ import { getStaticPropertyName } from '../property-name'
 import { resolveExpression } from '../resolve'
 import { MAX_EVALUATION_DEPTH, MAX_SCOPED_STEPS } from './limits'
 
-/** Object literal properties that survive all subsequent writes and spreads. */
+/**
+ * Object literal properties that survive all subsequent writes and spreads.
+ */
 export interface StaticObject {
+  /**
+   * The original object literal after resolving any aliases.
+   */
   node: ESTree.ObjectExpression
+
+  /**
+   * The last known definition of each key that later entries cannot override.
+   */
   properties: ReadonlyMap<string, NodeOfType<'Property'>>
+
+  /**
+   * Whether every own key is known. An unknown spread or computed key
+   * makes earlier definitions uncertain.
+   */
   complete: boolean
 }
 
-/** A known property node, confirmed absence, or an indeterminate lookup. */
+/**
+ * A known property node, confirmed absence, or an indeterminate lookup.
+ */
 export type StaticObjectProperty =
   | { kind: 'known'; property: NodeOfType<'Property'> }
   | { kind: 'missing' }
   | { kind: 'unknown' }
 
-/** Collects static own properties in source order without evaluating their values. */
+/**
+ * Collects static own properties in source order without evaluating their values.
+ *
+ * @param node - The expression to resolve to an object literal.
+ * @param [sourceCode] - Scope access for following aliases and computed keys.
+ * @returns The known properties, or `undefined` if the root is unresolved,
+ *   exceeds the property budget, or contains an accessor or `__proto__` key.
+ *
+ * @example
+ * ```typescript
+ * import { getStaticObject } from 'oxlint-plugin-kit'
+ *
+ * // Inside an ObjectExpression visitor for { a: 1, ...input, b: 2 }.
+ * const object = getStaticObject(node)
+ * object?.complete // false
+ * object?.properties.has('a') // false
+ * object?.properties.has('b') // true
+ * ```
+ */
 export function getStaticObject(
   node: ESTree.Expression,
   sourceCode?: Pick<SourceCode, 'getScope'>,
@@ -88,7 +122,25 @@ export function getStaticObject(
   return visit(node, 0)
 }
 
-/** Looks up a property, reporting absence only for complete objects. */
+/**
+ * Looks up a property, reporting absence only for complete objects.
+ *
+ * @param object - The result of `getStaticObject`, including `undefined`.
+ * @param name - The own property name to look up.
+ * @returns A `known` property, `missing` for a confirmed absence, or `unknown`
+ *   when the object is unavailable or an unknown entry could supply the key.
+ *
+ * @example
+ * ```typescript
+ * import { getStaticObject, getStaticObjectProperty } from 'oxlint-plugin-kit'
+ *
+ * // Inside an ObjectExpression visitor for { timeout: delay() }.
+ * const object = getStaticObject(node)
+ * getStaticObjectProperty(object, 'timeout').kind // 'known'
+ * getStaticObjectProperty(object, 'retry').kind // 'missing'
+ * getStaticObjectProperty(undefined, 'retry').kind // 'unknown'
+ * ```
+ */
 export function getStaticObjectProperty(
   object: StaticObject | undefined,
   name: string,

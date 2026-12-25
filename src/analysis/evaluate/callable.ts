@@ -7,6 +7,19 @@ import { getStaticValue } from './static-value'
 /**
  * Checks whether a value cannot be called as an ordinary function.
  * Unknown values, including arbitrary call results, return false.
+ *
+ * @param node - The expression used as a potential function.
+ * @param [sourceCode] - Scope access for following constants and checking
+ *   whether `undefined` is shadowed.
+ * @returns `true` only when the value is known to be non-callable.
+ *
+ * @example
+ * ```typescript
+ * import { isDefinitelyNonCallable } from 'oxlint-plugin-kit'
+ *
+ * // Inside an ExpressionStatement visitor for getHandler().
+ * isDefinitelyNonCallable(node.expression) // false
+ * ```
  */
 export function isDefinitelyNonCallable(
   node: ESTree.Expression,

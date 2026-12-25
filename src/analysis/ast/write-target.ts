@@ -4,8 +4,16 @@ import { isExpressionWrapper } from './nodes'
 /**
  * Detect mutation of a member through assignment, update or deletion.
  *
- * @param node Member expression whose use is being checked.
+ * @param node - Member expression whose use is being checked.
  * @returns Whether the member is written to or deleted.
+ *
+ * @example
+ * ```typescript
+ * import { isWriteTarget } from 'oxlint-plugin-kit'
+ *
+ * // Inside a MemberExpression visitor for state.count++.
+ * isWriteTarget(node) // true
+ * ```
  */
 export function isWriteTarget(node: ESTree.MemberExpression): boolean {
   let current: ESTree.Node = node

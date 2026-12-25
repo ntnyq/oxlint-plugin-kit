@@ -97,8 +97,19 @@ export function findReference(
 /**
  * Narrow the scope manager's generic definition to a const declarator.
  *
- * @param definition Binding definition at the reference site.
+ * @param definition - Binding definition at the reference site.
  * @returns Whether the binding belongs to a const declaration.
+ *
+ * @example
+ * ```typescript
+ * import { findReference, isConstDefinition } from 'oxlint-plugin-kit'
+ *
+ * // Inside an Identifier visitor for limit in use(limit), after const limit = 3.
+ * const definition = findReference(context.sourceCode, node)?.resolved?.defs[0]
+ * if (isConstDefinition(definition)) {
+ *   definition.node.init?.type // 'Literal'
+ * }
+ * ```
  */
 export function isConstDefinition(
   definition: Definition | undefined,
@@ -238,6 +249,20 @@ export function isWithinInitializedRegion(
 /**
  * Returns reads of outer bindings, including reads in nested closures.
  * Excludes predefined globals, unresolved names, and type-only references.
+ *
+ * @param node - The function whose captures to inspect.
+ * @param sourceCode - Scope access for finding reads that cross the function boundary.
+ * @returns One reference per captured read, or an empty array for a bodyless
+ *   function or a function without captures.
+ *
+ * @example
+ * ```typescript
+ * import { getCapturedReferences } from 'oxlint-plugin-kit'
+ *
+ * // Inside an ArrowFunctionExpression visitor for n => n < limit, after const limit = 3.
+ * const reads = getCapturedReferences(node, context.sourceCode)
+ * reads.map(ref => ref.identifier.name) // ['limit']
+ * ```
  */
 export function getCapturedReferences(
   node: ESTree.Function | ESTree.ArrowFunctionExpression,

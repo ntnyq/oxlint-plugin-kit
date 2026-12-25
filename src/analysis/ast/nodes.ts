@@ -156,7 +156,7 @@ export function isExpressionWrapper(
  *
  * @template Node - The input node type, preserved for nodes without wrappers.
  * @param node - The AST node to unwrap.
- * @param options - Set `unwrapChain` to remove optional chain wrappers too.
+ * @param [options] - Omit `unwrapChain` or set it to `false` to retain chains.
  * @returns The innermost node after removing supported wrappers.
  *
  * @example
@@ -173,7 +173,22 @@ export function unwrapExpression<Node extends ESTree.Node>(
   options?: { unwrapChain?: false },
 ): Node extends ExpressionWrapper ? UnwrappedExpression : Node
 
-/** Removes chain wrappers while retaining the optional flags on inner nodes. */
+/**
+ * Removes chain wrappers while retaining the optional flags on inner nodes.
+ *
+ * @template Node - The input node type, preserved for nodes without wrappers.
+ * @param node - The AST node to unwrap.
+ * @param options - Set `unwrapChain` to `true` to remove chain wrappers.
+ * @returns The innermost node after removing all supported wrappers.
+ *
+ * @example
+ * ```typescript
+ * import { unwrapExpression } from 'oxlint-plugin-kit'
+ *
+ * // Inside an ExpressionStatement visitor for user?.name.
+ * unwrapExpression(node.expression, { unwrapChain: true }).type // 'MemberExpression'
+ * ```
+ */
 export function unwrapExpression<Node extends ESTree.Node>(
   node: Node,
   options: { unwrapChain: true },
@@ -181,7 +196,25 @@ export function unwrapExpression<Node extends ESTree.Node>(
   ? Exclude<UnwrappedExpression, ESTree.ChainExpression>
   : Node
 
-/** Accepts a runtime option whose value is unknown at compile time. */
+/**
+ * Accepts a runtime option whose value is unknown at compile time.
+ *
+ * @template Node - The input node type, preserved for nodes without wrappers.
+ * @param node - The AST node to unwrap.
+ * @param [options] - Remove chain wrappers only when `unwrapChain` is true.
+ * @returns The inner node, retaining the chain wrapper by default.
+ *
+ * @example
+ * ```typescript
+ * import { unwrapExpression } from 'oxlint-plugin-kit'
+ *
+ * // Inside an ExpressionStatement visitor for user?.name.
+ * const target = (unwrapChain: boolean) =>
+ *   unwrapExpression(node.expression, { unwrapChain })
+ * target(false).type // 'ChainExpression'
+ * target(true).type // 'MemberExpression'
+ * ```
+ */
 export function unwrapExpression<Node extends ESTree.Node>(
   node: Node,
   options?: { unwrapChain?: boolean },
@@ -193,6 +226,7 @@ export function unwrapExpression<Node extends ESTree.Node>(
  * Follows the inner expression of each supported wrapper.
  *
  * @param node - The AST node to start from.
+ * @param [options] - Set `unwrapChain` to remove optional chain wrappers too.
  * @returns The first node outside the supported wrapper types.
  */
 export function unwrapExpression(
@@ -218,9 +252,17 @@ export function unwrapExpression(
 /**
  * Find the program or function that owns a node’s execution.
  *
- * @param node AST node whose execution context is needed.
+ * @param node - AST node whose execution context is needed.
  * @returns The nearest enclosing execution owner or the root reached by
  *   traversal.
+ *
+ * @example
+ * ```typescript
+ * import { getExecutionOwner } from 'oxlint-plugin-kit'
+ *
+ * // Inside a ReturnStatement visitor for () => { return 1 }.
+ * getExecutionOwner(node).type // 'ArrowFunctionExpression'
+ * ```
  */
 export function getExecutionOwner(node: ESTree.Node): ESTree.Node {
   let current = node
