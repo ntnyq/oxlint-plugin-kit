@@ -91,3 +91,21 @@ getStaticObjectProperty(object, 'enabled').kind // 'unknown'
 The last definition wins. An unknown computed key or spread invalidates earlier properties. Later explicit keys remain known, including those from partial spreads. A `StaticObjectProperty` has kind `missing` only when the map is complete and the key is absent. Looking up a key on an unavailable object returns `unknown`.
 
 Accessors, keys named `__proto__`, and non-object expressions return `undefined`. Traversal allows 256 nested spreads and 1,024 property entries across the traversal. A spread that exceeds either limit is treated as unknown. An oversized root object returns `undefined`.
+
+## `getMemberCall(node, sourceCode?)`
+
+Takes a `CallExpression` and returns a `MemberCall` with the member node (`callee`), its original receiver (`object`), and a static public property name (`name`). Pass scope information for computed keys such as `obj[key]()` after `const key = 'run'`.
+
+```ts
+import { getMemberCall } from 'oxlint-plugin-kit'
+
+// Inside a CallExpression visitor for controller?.abort().
+const call = getMemberCall(node, context.sourceCode)
+if (call?.name === 'abort') {
+  context.sourceCode.getText(call.object) // 'controller'
+  call.callee.optional // true
+  node.optional // false
+}
+```
+
+For `controller.abort?.()`, the call is optional and the member access is unconditional. Parentheses and TypeScript wrappers around the callee are removed. Private names, dynamic keys, standalone calls and detached calls such as `(0, obj.run)()` return `undefined`.

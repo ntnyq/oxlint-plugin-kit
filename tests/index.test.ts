@@ -1,5 +1,7 @@
 import { expect, expectTypeOf, it } from 'vitest'
 import * as api from '../src'
+import { getMemberCall } from '../src/analysis/ast/calls'
+import type { MemberCall } from '../src/analysis/ast/calls'
 import {
   findAncestor,
   getExecutionOwner,
@@ -70,6 +72,7 @@ it('re-exports the public runtime functions from their source modules', () => {
     getImportedCalleePath: importPaths.getImportedCalleePath,
     getImportedExpressionPath: importPaths.getImportedExpressionPath,
     getLintDirectives,
+    getMemberCall,
     getParenthesizedRange,
     getStaticObject,
     getStaticObjectProperty,
@@ -92,6 +95,7 @@ it('re-exports the public runtime functions from their source modules', () => {
 })
 
 it('re-exports the public analysis types', () => {
+  expectTypeOf<api.MemberCall>().toEqualTypeOf<MemberCall>()
   expectTypeOf<api.NodeType>().toEqualTypeOf<ast.NodeType>()
   expectTypeOf<api.NodeOfType<'Identifier'>>().toEqualTypeOf<
     ast.NodeOfType<'Identifier'>
