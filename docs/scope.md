@@ -68,3 +68,20 @@ Given `const options = { enabled: true }; const alias = options; use(alias)`, ca
 Both helpers remove parentheses and TypeScript wrappers and preserve optional chains. They follow a single earlier plain `const` definition in the same execution owner and initialization region. They skip directly exported declarations, destructuring, and bindings with subsequent or prior writes outside initialization. Except for primitive literals, template literals, and unary expressions, the binding must have a single read. This avoids following an object that another reference might mutate.
 
 If a binding fails these checks, `getConstInitializer` returns `undefined` and `resolveExpression` stops at the current expression. Alias traversal stops after 256 steps.
+
+## `isGlobalIdentifier(node, sourceCode, name?, options?)` and `getGlobalName(node, sourceCode, options?)`
+
+Use `isGlobalIdentifier(node, sourceCode, 'fetch')` to check a direct global reference. Imports, local bindings, and non-reference identifiers such as property names are excluded. Both helpers require resolved globals by default. Pass `{ allowUnresolved: true }` to also accept undeclared references.
+
+`getGlobalName` also follows local constant aliases, including repeated reads, and static members of global objects. With `globalThis` configured, `globalThis.fetch`, `globalThis['fetch']`, and `request` after `const { fetch: request } = globalThis` all resolve to `'fetch'`. A shadowed global object or a destructuring default yields `undefined`.
+
+```ts
+import { getGlobalName } from 'oxlint-plugin-kit'
+
+// Inside a CallExpression visitor for self.fetch(url) in a worker.
+const name = getGlobalName(node.callee, context.sourceCode, {
+  globalObjects: ['globalThis', 'self'],
+})
+```
+
+The `globalObjects` field in `GlobalNameOptions` replaces the default list of `globalThis` and `window`. The selected objects still undergo the same scope checks.

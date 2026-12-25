@@ -11,6 +11,8 @@ import { isWriteTarget } from '../src/analysis/ast/write-target'
 import { getStaticValue } from '../src/analysis/evaluate/static-value'
 import { getStaticString } from '../src/analysis/evaluate/string'
 import type { StaticValue } from '../src/analysis/evaluate/types'
+import { getGlobalName, isGlobalIdentifier } from '../src/analysis/globals'
+import type { GlobalNameOptions } from '../src/analysis/globals'
 import {
   getImportBinding,
   getImportReferences,
@@ -53,6 +55,7 @@ it('re-exports the public runtime functions from their source modules', () => {
     getDeclarationJsdoc,
     getExecutionOwner,
     getFunctionHeadLocation,
+    getGlobalName,
     getImportBinding,
     getImportReferences,
     getImportedCallee: importPaths.getImportedCallee,
@@ -66,6 +69,7 @@ it('re-exports the public runtime functions from their source modules', () => {
     hasSideEffect,
     isComment,
     isConstDefinition,
+    isGlobalIdentifier,
     isNodeOfType,
     isPunctuator,
     isWriteTarget,
@@ -87,6 +91,7 @@ it('re-exports the public analysis types', () => {
   expectTypeOf<api.ImportedCallee>().toEqualTypeOf<importPaths.ImportedCallee>()
   expectTypeOf<api.ImportedCalleePath>().toEqualTypeOf<importPaths.ImportedCalleePath>()
   expectTypeOf<api.ImportedExpressionPath>().toEqualTypeOf<importPaths.ImportedExpressionPath>()
+  expectTypeOf<api.GlobalNameOptions>().toEqualTypeOf<GlobalNameOptions>()
   expectTypeOf<api.StaticValue>().toEqualTypeOf<StaticValue>()
 })
 

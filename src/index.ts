@@ -9,6 +9,8 @@ export { isWriteTarget } from './analysis/ast/write-target'
 export { getStaticValue } from './analysis/evaluate/static-value'
 export { getStaticString } from './analysis/evaluate/string'
 export type { StaticValue } from './analysis/evaluate/types'
+export { getGlobalName, isGlobalIdentifier } from './analysis/globals'
+export type { GlobalNameOptions } from './analysis/globals'
 export {
   getImportBinding,
   getImportReferences,
