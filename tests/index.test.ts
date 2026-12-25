@@ -11,6 +11,7 @@ import {
 } from '../src/analysis/ast/nodes'
 import type * as ast from '../src/analysis/ast/types'
 import { isWriteTarget } from '../src/analysis/ast/write-target'
+import { isDefinitelyNonCallable } from '../src/analysis/evaluate/callable'
 import {
   getStaticObject,
   getStaticObjectProperty,
@@ -86,6 +87,7 @@ it('re-exports the public runtime functions from their source modules', () => {
     hasSideEffect,
     isComment,
     isConstDefinition,
+    isDefinitelyNonCallable,
     isGlobalIdentifier,
     isNodeOfType,
     isPunctuator,

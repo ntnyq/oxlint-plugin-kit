@@ -122,3 +122,9 @@ Returns the original expression for a concise arrow function or the argument of 
 | `() => { return }`                       | `undefined`       |
 
 For async functions and generators, the expression describes the written return argument. Check `node.async` and `node.generator` when reasoning about promises or iterators.
+
+## `isDefinitelyNonCallable(node, sourceCode?)`
+
+Checks whether an expression produces a value that cannot be called as an ordinary function. It recognizes literals, arrays, objects, undecorated class expressions, template literals, unary expressions and statically evaluated primitives. With scope access it also follows [local constant aliases](./scope.md) and recognizes unshadowed `undefined`, including an unresolved reference to that name.
+
+Use this predicate for diagnostics where unknown values should be accepted. For example, `({ call: fn })` returns `true`, while both `() => 1` and `getHandler()` return `false`.

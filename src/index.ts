@@ -9,6 +9,7 @@ export {
 } from './analysis/ast/nodes'
 export type { LiteralOf, NodeOfType, NodeType } from './analysis/ast/types'
 export { isWriteTarget } from './analysis/ast/write-target'
+export { isDefinitelyNonCallable } from './analysis/evaluate/callable'
 export {
   getStaticObject,
   getStaticObjectProperty,
