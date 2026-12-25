@@ -42,6 +42,7 @@ export { getConstInitializer, resolveExpression } from './analysis/resolve'
 export {
   findReference,
   findVariable,
+  getCapturedReferences,
   isConstDefinition,
 } from './analysis/scope'
 export { hasSideEffect } from './analysis/side-effects'

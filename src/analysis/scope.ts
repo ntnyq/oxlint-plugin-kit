@@ -234,3 +234,47 @@ export function isWithinInitializedRegion(
 
   return false
 }
+
+/**
+ * Returns reads of outer bindings, including reads in nested closures.
+ * Excludes predefined globals, unresolved names, and type-only references.
+ */
+export function getCapturedReferences(
+  node: ESTree.Function | ESTree.ArrowFunctionExpression,
+  sourceCode: Pick<SourceCode, 'getScope'>,
+): readonly Reference[] {
+  if (!node.body) {
+    return []
+  }
+
+  return sourceCode.getScope(node).through.filter(reference => {
+    const { identifier, resolved } = reference
+
+    if (
+      !reference.isRead() ||
+      identifier.type !== 'Identifier' ||
+      !resolved?.defs.length ||
+      resolved.scope.block === node
+    ) {
+      return false
+    }
+
+    // Oxlint also records reads in type syntax, including value names in typeof queries.
+    for (
+      let parent: ESTree.Node | null = identifier.parent;
+      parent && parent !== node;
+      parent = parent.parent
+    ) {
+      switch (parent.type) {
+        case 'TSTypeQuery':
+        case 'TSTypeReference':
+        case 'TSTypeLiteral':
+        case 'TSInterfaceDeclaration':
+        case 'TSClassImplements':
+          return false
+      }
+    }
+
+    return true
+  })
+}

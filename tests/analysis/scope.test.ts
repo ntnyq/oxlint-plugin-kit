@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
-import type { Variable } from '@oxlint/plugins'
+import type { ESTree, Reference, Variable } from '@oxlint/plugins'
+import { expectTypeOf } from 'vitest'
 import type { NodeOfType } from '../../src'
-import { defineTypedRule, findReference, findVariable } from '../../src'
+import {
+  defineTypedRule,
+  findReference,
+  findVariable,
+  getCapturedReferences,
+} from '../../src'
 import { getEarlierConstDefinition } from '../../src/analysis/scope'
 import { run } from '../../src/tester/vitest'
 
@@ -155,6 +161,71 @@ run({
       const { value: bound } = { value: 6 }
       bound;
     `,
+  ],
+  invalid: [],
+})
+
+run({
+  name: 'captured references',
+  rule: defineTypedRule({
+    create({ settings, sourceCode }) {
+      function check(node: ESTree.Function | ESTree.ArrowFunctionExpression) {
+        if (
+          node.parent.type !== 'VariableDeclarator' &&
+          node.parent.type !== 'Program'
+        ) {
+          return
+        }
+
+        const refs = getCapturedReferences(node, sourceCode)
+
+        expectTypeOf(refs).toEqualTypeOf<readonly Reference[]>()
+        assert.deepEqual(
+          refs.map(ref => ref.identifier.name),
+          settings['names'] ?? [],
+        )
+      }
+
+      return {
+        ArrowFunctionExpression: check,
+        FunctionExpression: check,
+        FunctionDeclaration: check,
+      }
+    },
+  }),
+  config: { languageOptions: { globals: { console: 'readonly' } } },
+  valid: [
+    {
+      code: 'const a = 1; const f = () => a + a',
+      settings: { names: ['a', 'a'] },
+    },
+    {
+      code: 'let a = 0, b = 1; function f(){ a = 2; b++ }',
+      settings: { names: ['b'] },
+    },
+    {
+      code: 'const a = 1; const f = () => () => a',
+      settings: { names: ['a'] },
+    },
+    {
+      code: 'const a = 1; const f = function inner(){ return inner(a) }',
+      settings: { names: ['a'] },
+    },
+    {
+      code: "import {x} from 'pkg'; const f = () => x()",
+      settings: { names: ['x'] },
+    },
+    { code: 'const x = 1; const f = (a: typeof x) => a', filename: 'query.ts' },
+    {
+      code: "import type {T} from 'pkg'; const f = (a: T) => a",
+      filename: 'type.ts',
+    },
+    {
+      code: 'const a = 1; const f = () => typeof a',
+      settings: { names: ['a'] },
+    },
+    'const a = 1; const f = (a) => a',
+    'const f = () => console.log(missing)',
   ],
   invalid: [],
 })

@@ -85,3 +85,17 @@ const name = getGlobalName(node.callee, context.sourceCode, {
 ```
 
 The `globalObjects` field in `GlobalNameOptions` replaces the default list of `globalThis` and `window`. The selected objects still undergo the same scope checks.
+
+## `getCapturedReferences(node, sourceCode)`
+
+Returns a read-only array of Oxlint `Reference` objects for reads of outer bindings in a function declaration, function expression or arrow function. Each occurrence retains its own identifier and source range. Captures include imports, read-modify-write operations and reads in nested closures that refer outside the inspected function.
+
+```ts
+import { getCapturedReferences } from 'oxlint-plugin-kit'
+
+// For const limit = 3; const check = (n: typeof limit) => n < limit
+const reads = getCapturedReferences(node, context.sourceCode)
+reads.map(ref => ref.identifier.name) // ['limit']
+```
+
+The type query in the parameter annotation is excluded. A runtime `typeof limit` counts as a read. Parameters and local bindings of the inspected function, write-only assignments, predefined globals and unresolved references are excluded.

@@ -35,6 +35,7 @@ import { getConstInitializer, resolveExpression } from '../src/analysis/resolve'
 import {
   findReference,
   findVariable,
+  getCapturedReferences,
   isConstDefinition,
 } from '../src/analysis/scope'
 import { hasSideEffect } from '../src/analysis/side-effects'
@@ -62,6 +63,7 @@ it('re-exports the public runtime functions from their source modules', () => {
     findAncestor,
     findReference,
     findVariable,
+    getCapturedReferences,
     getConstInitializer,
     getDeclarationJsdoc,
     getExecutionOwner,
