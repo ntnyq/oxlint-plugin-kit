@@ -8,6 +8,14 @@ import {
 } from '../src/analysis/ast/nodes'
 import type * as ast from '../src/analysis/ast/types'
 import { isWriteTarget } from '../src/analysis/ast/write-target'
+import {
+  getStaticObject,
+  getStaticObjectProperty,
+} from '../src/analysis/evaluate/object'
+import type {
+  StaticObject,
+  StaticObjectProperty,
+} from '../src/analysis/evaluate/object'
 import { getStaticValue } from '../src/analysis/evaluate/static-value'
 import { getStaticString } from '../src/analysis/evaluate/string'
 import type { StaticValue } from '../src/analysis/evaluate/types'
@@ -63,6 +71,8 @@ it('re-exports the public runtime functions from their source modules', () => {
     getImportedExpressionPath: importPaths.getImportedExpressionPath,
     getLintDirectives,
     getParenthesizedRange,
+    getStaticObject,
+    getStaticObjectProperty,
     getStaticPropertyName,
     getStaticString,
     getStaticValue,
@@ -92,6 +102,8 @@ it('re-exports the public analysis types', () => {
   expectTypeOf<api.ImportedCalleePath>().toEqualTypeOf<importPaths.ImportedCalleePath>()
   expectTypeOf<api.ImportedExpressionPath>().toEqualTypeOf<importPaths.ImportedExpressionPath>()
   expectTypeOf<api.GlobalNameOptions>().toEqualTypeOf<GlobalNameOptions>()
+  expectTypeOf<api.StaticObject>().toEqualTypeOf<StaticObject>()
+  expectTypeOf<api.StaticObjectProperty>().toEqualTypeOf<StaticObjectProperty>()
   expectTypeOf<api.StaticValue>().toEqualTypeOf<StaticValue>()
 })
 

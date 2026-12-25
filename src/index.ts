@@ -6,6 +6,14 @@ export {
 } from './analysis/ast/nodes'
 export type { LiteralOf, NodeOfType, NodeType } from './analysis/ast/types'
 export { isWriteTarget } from './analysis/ast/write-target'
+export {
+  getStaticObject,
+  getStaticObjectProperty,
+} from './analysis/evaluate/object'
+export type {
+  StaticObject,
+  StaticObjectProperty,
+} from './analysis/evaluate/object'
 export { getStaticValue } from './analysis/evaluate/static-value'
 export { getStaticString } from './analysis/evaluate/string'
 export type { StaticValue } from './analysis/evaluate/types'

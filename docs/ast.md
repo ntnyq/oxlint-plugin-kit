@@ -71,3 +71,23 @@ Returns `true` if evaluating an `ESTree.Expression` may have an effect, throw, o
 ## `getStaticString(node, sourceCode?)`
 
 Uses `getStaticValue` and returns only string results, including the empty string. Numbers, other primitives and unknown expressions return `undefined`. Pass scope information to resolve constants in expressions such as template substitutions.
+
+## `getStaticObject(node, sourceCode?)` and `getStaticObjectProperty(object, name)`
+
+A `StaticObject` retains the original object expression in `node`, a read-only map of known property nodes in `properties`, and a `complete` flag. Pass scope information to follow [local constants](./scope.md) and evaluate computed keys. Property values can be dynamic.
+
+```ts
+import { getStaticObject, getStaticObjectProperty } from 'oxlint-plugin-kit'
+
+// For the initializer in const config = { enabled: true, ...input, timeout: delay() }
+const object = getStaticObject(initializer, context.sourceCode)
+const result = getStaticObjectProperty(object, 'timeout')
+if (result.kind === 'known') {
+  context.sourceCode.getText(result.property) // 'timeout: delay()'
+}
+getStaticObjectProperty(object, 'enabled').kind // 'unknown'
+```
+
+The last definition wins. An unknown computed key or spread invalidates earlier properties. Later explicit keys remain known, including those from partial spreads. A `StaticObjectProperty` has kind `missing` only when the map is complete and the key is absent. Looking up a key on an unavailable object returns `unknown`.
+
+Accessors, keys named `__proto__`, and non-object expressions return `undefined`. Traversal allows 256 nested spreads and 1,024 property entries across the traversal. A spread that exceeds either limit is treated as unknown. An oversized root object returns `undefined`.
