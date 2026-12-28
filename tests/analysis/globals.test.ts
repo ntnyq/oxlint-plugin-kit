@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { defineTypedRule, getGlobalName, isGlobalIdentifier } from '../../src'
+import { MAX_EVALUATION_DEPTH } from '../../src/analysis/evaluate/limits'
 import { run } from '../../src/tester/vitest'
 
 run({
@@ -7,6 +8,16 @@ run({
   rule: defineTypedRule({
     create({ sourceCode, settings }) {
       return {
+        MemberExpression(node) {
+          if (!node.computed) {
+            assert.equal(
+              isGlobalIdentifier(node.property, sourceCode, undefined, {
+                allowUnresolved: true,
+              }),
+              false,
+            )
+          }
+        },
         ExpressionStatement({ expression }) {
           const options = {
             allowUnresolved: true,
@@ -48,11 +59,23 @@ run({
       settings: { name: 'fetch' },
     },
     { code: 'const req = fetch; req;', settings: { name: 'fetch' } },
+    {
+      name: 'stops following global aliases beyond the depth limit',
+      code:
+        'const a0 = fetch; '
+        + Array.from(
+          { length: MAX_EVALUATION_DEPTH },
+          (_, i) => `const a${i + 1} = a${i};`,
+        ).join(' ')
+        + ` a${MAX_EVALUATION_DEPTH};`,
+    },
     'function f(fetch) { fetch; }',
     'function f(window) { window.fetch; }',
     "import {fetch} from 'pkg'; fetch;",
     'const req = fetch; req = other; req;',
     'window[key];',
+    'const {fetch: req} = client; req;',
+    'const [req] = window; req;',
     'const {fetch: req = fallback} = globalThis; req;',
   ],
   invalid: [],

@@ -39,7 +39,17 @@ run({
                   : specifier
                 const fix = removeImportSpecifier(
                   fixer,
-                  sourceCode,
+                  settings['missingTokens']
+                    ? {
+                        text: sourceCode.text,
+                        getFirstToken: () => null,
+                        getTokenAfter: () => null,
+                        getTokenBefore:
+                          sourceCode.getTokenBefore.bind(sourceCode),
+                        getCommentsInside:
+                          sourceCode.getCommentsInside.bind(sourceCode),
+                      }
+                    : sourceCode,
                   binding,
                   options,
                 )
@@ -57,6 +67,25 @@ run({
   config: { languageOptions: { parserOptions: { lang: 'ts' } } },
   valid: ["import 'pkg'", "import { keep } from 'pkg'"],
   invalid: [
+    {
+      name: 'skips a side-effect import rewrite without the import keyword',
+      code: "import target from 'pkg'",
+      settings: { missingTokens: true },
+      output: null,
+      errors: 1,
+    },
+    {
+      name: 'keeps the named clause when its delimiters are unavailable',
+      code: "import keep, { target } from 'pkg'",
+      settings: { missingTokens: true },
+      output: null,
+      errors: 1,
+    },
+    {
+      code: "declare module 'ambient' { import type { target } from 'pkg'; 'text'; }",
+      output: "declare module 'ambient' {  'text'; }",
+      errors: 1,
+    },
     {
       code: "import {target,keep} from 'pkg'",
       output: "import {keep} from 'pkg'",
@@ -305,8 +334,8 @@ run({
           assert.ok(
             node.body.every(
               statement =>
-                statement.type !== 'ExpressionStatement' ||
-                statement.directive !== 'use client',
+                statement.type !== 'ExpressionStatement'
+                || statement.directive !== 'use client',
             ),
           )
         },
@@ -345,6 +374,52 @@ run({
       code: "'use strict';\nimport type A from 'a'\nimport type B from 'b'\n'use client';\nexport {};",
       output: "'use strict';\n\n;\n'use client';\nexport {};",
       errors: 2,
+    },
+  ],
+})
+
+run({
+  name: 'import removal with a partial program body',
+  rule: defineTypedRule({
+    meta: { fixable: 'code' },
+    create({ sourceCode, report }) {
+      return {
+        ImportSpecifier(node) {
+          const declaration = node.parent
+
+          assert.equal(declaration.type, 'ImportDeclaration')
+          // Keep the original tokens but omit the trailing expression from the AST.
+          const program = {
+            ...sourceCode.ast,
+            body: sourceCode.ast.body.slice(0, -1),
+          }
+          const copy = {
+            ...declaration,
+            loc: declaration.loc,
+            range: declaration.range,
+            parent: program,
+          }
+          const specifier = { ...node, parent: copy }
+
+          copy.specifiers = [specifier]
+          program.body[program.body.indexOf(declaration)] = copy
+
+          report({
+            node,
+            message: 'Remove this import.',
+            fix: fixer => removeImportSpecifier(fixer, sourceCode, specifier),
+          })
+        },
+      }
+    },
+  }),
+  valid: [],
+  invalid: [
+    {
+      filename: 'partial.ts',
+      code: "import 'side'; import type { T } from 'pkg'; 'text' + suffix;",
+      output: "import 'side';  'text' + suffix;",
+      errors: 1,
     },
   ],
 })

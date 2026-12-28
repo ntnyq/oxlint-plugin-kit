@@ -78,11 +78,11 @@ type TestDescriptor<
   Descriptor,
   Definition,
   Text extends keyof Descriptor,
-> = Descriptor &
-  (
+> = Descriptor
+  & (
     | (Required<Pick<Descriptor, Text>> & { messageId?: never; data?: never })
-    | (Partial<Record<Text, never>> &
-        WithMessageData<
+    | (Partial<Record<Text, never>>
+        & WithMessageData<
           { messageId: RuleMessageIdOf<Definition> },
           RuleMessagesOf<Definition>,
           false
@@ -119,6 +119,11 @@ type TestError<Definition> =
  */
 export interface TestCases<Definition extends Rule = Rule> {
   /**
+   * Rule options for cases that omit their own options.
+   */
+  options?: TestOptions<RuleOptionsOf<Definition>>
+
+  /**
    * Source strings or cases expected to produce no diagnostics.
    */
   valid: (string | WithTestOptions<RuleTester.ValidTestCase, Definition>)[]
@@ -140,7 +145,7 @@ export interface TestCases<Definition extends Rule = Rule> {
 }
 
 /**
- * Options for registering a rule's test cases with Vitest.
+ * Options for registering a rule's test cases with a test framework.
  *
  * @template Definition - The rule used to infer the inherited test case types.
  */
@@ -148,7 +153,7 @@ export interface RunOptions<Definition extends Rule = Rule> extends TestCases<
   NoInfer<Definition>
 > {
   /**
-   * The rule name shown in the Vitest suite.
+   * The rule name shown in the suite.
    */
   name: string
 

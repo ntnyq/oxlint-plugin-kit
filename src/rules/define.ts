@@ -98,11 +98,11 @@ type RuleDefinition<
     )
 } & ([] extends Options
   ? unknown
-  : { meta: { defaultOptions: NoInfer<RuleDefaults<Options>> } }) &
-  ([MessageId] extends [never]
+  : { meta: { defaultOptions: NoInfer<RuleDefaults<Options>> } })
+  & ([MessageId] extends [never]
     ? unknown
-    : { meta: { messages: Record<NoInfer<MessageId>, string> } }) &
-  RuleLifecycle<Options, MessageId, Messages>
+    : { meta: { messages: Record<NoInfer<MessageId>, string> } })
+  & RuleLifecycle<Options, MessageId, Messages>
 
 /**
  * A definition whose message templates can be inferred from its metadata.
@@ -366,8 +366,8 @@ export function defineTypedRuleFromSchema<
 >(
   rule: {
     meta: Omit<RuleMeta, 'schema' | 'defaultOptions' | 'messages'> & {
-      schema: Schema &
-        (RuleSchemaOptions<NoInfer<Schema>> extends never ? never : unknown)
+      schema: Schema
+        & (RuleSchemaOptions<NoInfer<Schema>> extends never ? never : unknown)
       messages?: Messages
     } & (readonly [] extends RuleSchemaOptions<NoInfer<Schema>>
         ? { defaultOptions?: readonly [] }

@@ -88,11 +88,11 @@ run({
     },
   }),
   valid: [
-    '#!/usr/bin/env node\n' +
-      '// line comment\n' +
-      'console.log(obj)\n' +
-      '/* block comment */\n' +
-      '/* multiline\nblock comment */',
+    '#!/usr/bin/env node\n'
+      + '// line comment\n'
+      + 'console.log(obj)\n'
+      + '/* block comment */\n'
+      + '/* multiline\nblock comment */',
   ],
   invalid: [],
 })

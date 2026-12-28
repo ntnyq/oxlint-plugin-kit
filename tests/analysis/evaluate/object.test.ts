@@ -60,6 +60,20 @@ run({
     },
     { code: '({x: 1, [key]: 2});', settings: { complete: false } },
     { code: '({[key]: 1, x});', settings: { complete: false, field: 'x' } },
+    {
+      code: '({x: 1, ...{[key]: 2, y: 3}});',
+      settings: { complete: false },
+    },
+    {
+      code: 'const defaults = {x: 1}; ({...other, ...defaults});',
+      settings: { complete: false, field: 'x: 1' },
+    },
+    {
+      name: 'accepts exactly the property budget including the spread itself',
+      code: '({...{' + 'a:1,'.repeat(1022) + 'x: 1}});',
+      settings: { complete: true, field: 'x: 1' },
+    },
+    "const key = '__proto__'; ({ [key]: other });",
     '({ get x() { return 1 } });',
     '({ set x(v) {} });',
     '({ __proto__: other });',
@@ -72,11 +86,11 @@ run({
     {
       name: 'spreads share a property budget',
       code:
-        '({...{' +
-        'a:1,'.repeat(600) +
-        '}, ...{' +
-        'b:2,'.repeat(600) +
-        '}, x});',
+        '({...{'
+        + 'a:1,'.repeat(600)
+        + '}, ...{'
+        + 'b:2,'.repeat(600)
+        + '}, x});',
       settings: { complete: false, field: 'x' },
     },
     { code: '({' + 'a:1,'.repeat(1025) + '});', name: 'oversized object' },

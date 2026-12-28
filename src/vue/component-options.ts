@@ -38,8 +38,8 @@ export function getVueComponentOptions(
   const component = isVueApiCall(sourceCode, expression, 'defineComponent')
 
   if (
-    !component &&
-    !isVueCompilerMacro(sourceCode, expression, 'defineOptions')
+    !component
+    && !isVueCompilerMacro(sourceCode, expression, 'defineOptions')
   ) {
     return undefined
   }
@@ -53,12 +53,12 @@ export function getVueComponentOptions(
 
   // The defineComponent(setup, options) overload accepts an inline or referenced setup function.
   if (
-    component &&
-    second &&
-    (argument?.type === 'ArrowFunctionExpression' ||
-      argument?.type === 'FunctionExpression' ||
-      argument?.type === 'Identifier' ||
-      argument?.type === 'MemberExpression')
+    component
+    && second
+    && (argument?.type === 'ArrowFunctionExpression'
+      || argument?.type === 'FunctionExpression'
+      || argument?.type === 'Identifier'
+      || argument?.type === 'MemberExpression')
   ) {
     const options = unwrapExpression(second)
 

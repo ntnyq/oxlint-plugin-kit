@@ -16,10 +16,10 @@ function isValueImport(
   binding: ImportBinding | undefined,
 ): binding is ImportBinding {
   return (
-    binding !== undefined &&
-    !binding.typeOnly &&
-    (binding.specifier.parent.type !== 'ImportDeclaration' ||
-      binding.specifier.parent.phase !== 'source')
+    binding !== undefined
+    && !binding.typeOnly
+    && (binding.specifier.parent.type !== 'ImportDeclaration'
+      || binding.specifier.parent.phase !== 'source')
   )
 }
 
@@ -133,9 +133,9 @@ function appendBindingPath(
     const property: ESTree.Node = binding.parent
 
     if (
-      property.type !== 'Property' ||
-      property.value !== binding ||
-      property.parent.type !== 'ObjectPattern'
+      property.type !== 'Property'
+      || property.value !== binding
+      || property.parent.type !== 'ObjectPattern'
     ) {
       return false
     }
@@ -228,8 +228,8 @@ export function getImportedExpressionPath(
     const definition = getEarlierConstDefinition(variable, expression)
 
     if (
-      !definition ||
-      !appendBindingPath(
+      !definition
+      || !appendBindingPath(
         sourceCode,
         definition.declarator,
         definition.name,

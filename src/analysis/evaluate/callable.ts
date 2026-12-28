@@ -40,8 +40,8 @@ export function isDefinitelyNonCallable(
       return true
     case 'Identifier':
       return (
-        !!sourceCode &&
-        isGlobalIdentifier(expression, sourceCode, 'undefined', {
+        !!sourceCode
+        && isGlobalIdentifier(expression, sourceCode, 'undefined', {
           allowUnresolved: true,
         })
       )

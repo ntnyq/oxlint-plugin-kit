@@ -65,18 +65,18 @@ function removeImportDeclaration(
       }
 
       if (
-        statement.type === 'ImportDeclaration' &&
-        statement.specifiers.length
+        statement.type === 'ImportDeclaration'
+        && statement.specifiers.length
       ) {
         otherImport ??= statement
       } else if (
-        statement.type === 'ImportDeclaration' ||
-        statement.type === 'ExportAllDeclaration' ||
-        statement.type === 'ExportDefaultDeclaration' ||
-        statement.type === 'ExportNamedDeclaration' ||
-        statement.type === 'TSExportAssignment' ||
-        (statement.type === 'TSImportEqualsDeclaration' &&
-          statement.moduleReference.type === 'TSExternalModuleReference')
+        statement.type === 'ImportDeclaration'
+        || statement.type === 'ExportAllDeclaration'
+        || statement.type === 'ExportDefaultDeclaration'
+        || statement.type === 'ExportNamedDeclaration'
+        || statement.type === 'TSExportAssignment'
+        || (statement.type === 'TSImportEqualsDeclaration'
+          && statement.moduleReference.type === 'TSExternalModuleReference')
       ) {
         return [getImportDeclarationRemoval(fixer, sourceCode, declaration)]
       }
@@ -159,15 +159,15 @@ function getImportDeclarationRemoval(
   const after = sourceCode.getTokenAfter(declaration)
   // A concurrent fix may rely on this import's semicolon to start a new statement.
   const needsBoundary =
-    before &&
-    !isPunctuator(before, ';') &&
-    !isPunctuator(before, '{') &&
-    after &&
-    (canContinueExpression(after) ||
-      isPunctuator(sourceCode.getTokenBefore(after), ';'))
+    before
+    && !isPunctuator(before, ';')
+    && !isPunctuator(before, '{')
+    && after
+    && (canContinueExpression(after)
+      || isPunctuator(sourceCode.getTokenBefore(after), ';'))
 
-  return needsBoundary ||
-    (after?.type === 'String' && wouldCreateDirective(declaration, after))
+  return needsBoundary
+    || (after?.type === 'String' && wouldCreateDirective(declaration, after))
     ? fixer.replaceText(declaration, ';')
     : fixer.remove(declaration)
 }
@@ -192,16 +192,17 @@ function wouldCreateDirective(
   for (const statement of program.body) {
     if (statement.range[0] >= nextToken.range[0]) {
       return (
-        statement.range[0] === nextToken.range[0] &&
-        statement.type === 'ExpressionStatement' &&
-        statement.expression.type === 'Literal' &&
-        typeof statement.expression.value === 'string'
+        statement.range[0] === nextToken.range[0]
+        && statement.type === 'ExpressionStatement'
+        && statement.expression.type === 'Literal'
+        && typeof statement.expression.value === 'string'
       )
     }
 
     if (
-      statement.type !== 'ImportDeclaration' &&
-      (statement.type !== 'ExpressionStatement' || statement.directive === null)
+      statement.type !== 'ImportDeclaration'
+      && (statement.type !== 'ExpressionStatement'
+        || statement.directive === null)
     ) {
       return false
     }
@@ -245,9 +246,9 @@ export function removeImportSpecifier(
   const declaration = specifier.parent
 
   if (
-    declaration.type !== 'ImportDeclaration' ||
-    !declaration.specifiers.includes(specifier) ||
-    hasTypeScriptSuppression(sourceCode, declaration)
+    declaration.type !== 'ImportDeclaration'
+    || !declaration.specifiers.includes(specifier)
+    || hasTypeScriptSuppression(sourceCode, declaration)
   ) {
     return undefined
   }
@@ -257,12 +258,12 @@ export function removeImportSpecifier(
   const isTypeDeclaration = declaration.importKind === 'type'
 
   if (
-    preserveSideEffects &&
-    !isTypeDeclaration &&
-    (isInlineTypeImport(specifier)
+    preserveSideEffects
+    && !isTypeDeclaration
+    && (isInlineTypeImport(specifier)
       ? specifiers.length === 1
-      : specifiers.length > 1 &&
-        specifiers.every(
+      : specifiers.length > 1
+        && specifiers.every(
           candidate => candidate === specifier || isInlineTypeImport(candidate),
         ))
   ) {
@@ -275,9 +276,9 @@ export function removeImportSpecifier(
     let removals: Fix[] | undefined
 
     if (
-      specifiers.length === 2 &&
-      first?.type === 'ImportDefaultSpecifier' &&
-      specifier.type === 'ImportSpecifier'
+      specifiers.length === 2
+      && first?.type === 'ImportDefaultSpecifier'
+      && specifier.type === 'ImportSpecifier'
     ) {
       const comma = sourceCode.getTokenAfter(first)
       const close = sourceCode.getTokenAfter(specifier)

@@ -42,10 +42,10 @@ function removeSpan(fixer: Fixer, sourceCode: FixSourceCode, span: Span): Fix {
   const before = sourceCode.getTokenBefore(span)
   const after = sourceCode.getTokenAfter(span)
 
-  return before?.range[1] === span.range[0] &&
-    after?.range[0] === span.range[1] &&
-    wordTokens.has(before.type) &&
-    wordTokens.has(after.type)
+  return before?.range[1] === span.range[0]
+    && after?.range[0] === span.range[1]
+    && wordTokens.has(before.type)
+    && wordTokens.has(after.type)
     ? fixer.replaceText(span, ' ')
     : fixer.remove(span)
 }
@@ -95,8 +95,8 @@ export function removeSeparatedItem(
       : sourceCode.getTokenAfter(item)
 
   if (
-    adjacent?.range[0] !== separatorStart ||
-    adjacent.range[1] !== separator.range[1]
+    adjacent?.range[0] !== separatorStart
+    || adjacent.range[1] !== separator.range[1]
   ) {
     return undefined
   }
@@ -119,13 +119,13 @@ function requiresListItem(item: ESTree.Node): boolean {
   const parent = item.parent
 
   if (
-    item.type === 'VariableDeclarator' ||
-    item.type === 'TSClassImplements' ||
-    item.type === 'TSInterfaceHeritage' ||
-    parent?.type === 'SequenceExpression' ||
-    parent?.type === 'TSTypeParameterDeclaration' ||
-    parent?.type === 'TSTypeParameterInstantiation' ||
-    parent?.type === 'TSIndexSignature'
+    item.type === 'VariableDeclarator'
+    || item.type === 'TSClassImplements'
+    || item.type === 'TSInterfaceHeritage'
+    || parent?.type === 'SequenceExpression'
+    || parent?.type === 'TSTypeParameterDeclaration'
+    || parent?.type === 'TSTypeParameterInstantiation'
+    || parent?.type === 'TSIndexSignature'
   ) {
     return true
   }
@@ -135,16 +135,16 @@ function requiresListItem(item: ESTree.Node): boolean {
   }
 
   if (
-    parent?.type === 'FunctionExpression' ||
-    parent?.type === 'TSEmptyBodyFunctionExpression'
+    parent?.type === 'FunctionExpression'
+    || parent?.type === 'TSEmptyBodyFunctionExpression'
   ) {
     const method = parent.parent
 
     return (
-      (method?.type === 'Property' ||
-        method?.type === 'MethodDefinition' ||
-        method?.type === 'TSAbstractMethodDefinition') &&
-      method.kind === 'set'
+      (method?.type === 'Property'
+        || method?.type === 'MethodDefinition'
+        || method?.type === 'TSAbstractMethodDefinition')
+      && method.kind === 'set'
     )
   }
 
@@ -204,10 +204,10 @@ export function removeCommaSeparatedItem(
 
   // A line break between `using` and its first binding ends the declaration.
   if (
-    index === 0 &&
-    parent?.type === 'VariableDeclaration' &&
-    (parent.kind === 'using' || parent.kind === 'await using') &&
-    next?.loc.start.line !== span.loc.end.line
+    index === 0
+    && parent?.type === 'VariableDeclaration'
+    && (parent.kind === 'using' || parent.kind === 'await using')
+    && next?.loc.start.line !== span.loc.end.line
   ) {
     return undefined
   }
@@ -215,17 +215,17 @@ export function removeCommaSeparatedItem(
   // Removing the final item can make the next statement continue the
   // preceding initializer or expression across a line break.
   if (
-    next === undefined &&
-    (parent?.type === 'VariableDeclaration' ||
-      parent?.type === 'SequenceExpression') &&
-    canContinueExpression(after)
+    next === undefined
+    && (parent?.type === 'VariableDeclaration'
+      || parent?.type === 'SequenceExpression')
+    && canContinueExpression(after)
   ) {
     return undefined
   }
 
   if (
-    parent?.type === 'SequenceExpression' &&
-    isUnsafeSequenceRemoval(sourceCode, parent, index, span, comma)
+    parent?.type === 'SequenceExpression'
+    && isUnsafeSequenceRemoval(sourceCode, parent, index, span, comma)
   ) {
     return undefined
   }
@@ -255,9 +255,9 @@ export function removeCommaSeparatedItem(
   }
 
   if (
-    siblings.length === 2 &&
-    parent?.type === 'TSTypeParameterDeclaration' &&
-    parent.parent.type === 'ArrowFunctionExpression'
+    siblings.length === 2
+    && parent?.type === 'TSTypeParameterDeclaration'
+    && parent.parent.type === 'ArrowFunctionExpression'
   ) {
     const remaining = parent.params[1 - index]
 
@@ -285,10 +285,10 @@ export function removeCommaSeparatedItem(
   const before = sourceCode.getTokenBefore(span)
 
   if (
-    item.type === 'ImportSpecifier' &&
-    previous?.type === 'ImportDefaultSpecifier' &&
-    isPunctuator(before, '{') &&
-    isPunctuator(after, '}')
+    item.type === 'ImportSpecifier'
+    && previous?.type === 'ImportDefaultSpecifier'
+    && isPunctuator(before, '{')
+    && isPunctuator(after, '}')
   ) {
     return remove()
   }
@@ -301,11 +301,11 @@ export function removeCommaSeparatedItem(
 
   if (previous === undefined) {
     if (
-      item.type === 'ImportDefaultSpecifier' ||
-      item.type === 'ImportNamespaceSpecifier' ||
-      (parent?.type === 'ArrowFunctionExpression' &&
-        parent.params[0] === item &&
-        (!isPunctuator(before, '(') || before.range[0] < parent.range[0]))
+      item.type === 'ImportDefaultSpecifier'
+      || item.type === 'ImportNamespaceSpecifier'
+      || (parent?.type === 'ArrowFunctionExpression'
+        && parent.params[0] === item
+        && (!isPunctuator(before, '(') || before.range[0] < parent.range[0]))
     ) {
       return undefined
     }

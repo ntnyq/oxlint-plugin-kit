@@ -213,17 +213,17 @@ run({
       return {
         VariableDeclarator(node) {
           if (
-            node.id.type === 'Identifier' &&
-            node.id.name === 'handler' &&
-            node.init
+            node.id.type === 'Identifier'
+            && node.id.name === 'handler'
+            && node.init
           ) {
             collect(node.init)
           }
         },
         CallExpression(node) {
           if (
-            node.callee.type === 'Identifier' &&
-            node.callee.name === 'register'
+            node.callee.type === 'Identifier'
+            && node.callee.name === 'register'
           ) {
             for (const arg of node.arguments) {
               if (arg.type !== 'SpreadElement') {

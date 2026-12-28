@@ -54,7 +54,7 @@ export const noThrowString = defineTypedRule({
 
 ## Documentation
 
-See the [documentation](https://github.com/ntnyq/oxlint-plugin-kit/blob/main/docs/README.md) for rule definitions, API reference, and Vitest examples.
+See the [documentation](https://github.com/ntnyq/oxlint-plugin-kit/blob/main/docs/README.md) for rule definitions, API reference, and [rule testing with Vitest, Node.js, Bun, Mocha, Jest, or Rstest](./docs/tester.md).
 
 Use [`oxlint-plugin-kit/vue`](https://github.com/ntnyq/oxlint-plugin-kit/blob/main/docs/vue.md) to analyze Vue API calls, compiler macros, and component options in scripts.
 

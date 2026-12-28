@@ -118,10 +118,10 @@ export function isConstDefinition(
   parent: ESTree.VariableDeclaration & { kind: 'const' }
 } {
   return (
-    definition?.type === 'Variable' &&
-    definition.node.type === 'VariableDeclarator' &&
-    definition.parent?.type === 'VariableDeclaration' &&
-    definition.parent.kind === 'const'
+    definition?.type === 'Variable'
+    && definition.node.type === 'VariableDeclarator'
+    && definition.parent?.type === 'VariableDeclaration'
+    && definition.parent.kind === 'const'
   )
 }
 
@@ -161,10 +161,10 @@ export function getEarlierConstDefinition(
   const definition = variable.defs[0]
 
   if (
-    !isConstDefinition(definition) ||
-    !definition.node.init ||
-    definition.node.range[1] > reference.range[0] ||
-    hasNonInitialWrite(variable)
+    !isConstDefinition(definition)
+    || !definition.node.init
+    || definition.node.range[1] > reference.range[0]
+    || hasNonInitialWrite(variable)
   ) {
     return undefined
   }
@@ -236,8 +236,8 @@ export function isWithinInitializedRegion(
     }
 
     if (
-      parent.type === 'FunctionDeclaration' ||
-      parent.type === 'WithStatement'
+      parent.type === 'FunctionDeclaration'
+      || parent.type === 'WithStatement'
     ) {
       return false
     }
@@ -276,10 +276,10 @@ export function getCapturedReferences(
     const { identifier, resolved } = reference
 
     if (
-      !reference.isRead() ||
-      identifier.type !== 'Identifier' ||
-      !resolved?.defs.length ||
-      resolved.scope.block === node
+      !reference.isRead()
+      || identifier.type !== 'Identifier'
+      || !resolved?.defs.length
+      || resolved.scope.block === node
     ) {
       return false
     }

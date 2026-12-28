@@ -102,8 +102,8 @@ export function getDefineModel(
   node: ESTree.CallExpression,
 ) {
   if (
-    !isVueCompilerMacro(sourceCode, node, 'defineModel') ||
-    node.arguments[0]?.type === 'SpreadElement'
+    !isVueCompilerMacro(sourceCode, node, 'defineModel')
+    || node.arguments[0]?.type === 'SpreadElement'
   ) {
     return undefined
   }

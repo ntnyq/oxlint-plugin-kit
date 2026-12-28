@@ -6,7 +6,7 @@
     "target": "ESNext",
     "lib": ["DOM", "ES2023"],
     "module": "ESNext",
-    "types": ["node"],
+    "types": ["node", "bun"],
     "esModuleInterop": true,
     "skipLibCheck": true
   }

@@ -24,11 +24,11 @@ export function getLocalConstDefinition(
   const definition = getEarlierConstDefinition(variable, node)
 
   if (
-    !variable ||
-    !definition ||
-    definition.declarator.parent.parent?.type === 'ExportNamedDeclaration' ||
-    !isWithinInitializedRegion(definition.declarator, node) ||
-    getExecutionOwner(definition.declarator) !== getExecutionOwner(node)
+    !variable
+    || !definition
+    || definition.declarator.parent.parent?.type === 'ExportNamedDeclaration'
+    || !isWithinInitializedRegion(definition.declarator, node)
+    || getExecutionOwner(definition.declarator) !== getExecutionOwner(node)
   ) {
     return undefined
   }
@@ -68,10 +68,10 @@ export function getConstInitializer(
   const init = unwrapExpression(definition.init)
 
   if (
-    (init.type !== 'Literal' || 'regex' in init) &&
-    init.type !== 'TemplateLiteral' &&
-    init.type !== 'UnaryExpression' &&
-    definition.variable.references.some(
+    (init.type !== 'Literal' || 'regex' in init)
+    && init.type !== 'TemplateLiteral'
+    && init.type !== 'UnaryExpression'
+    && definition.variable.references.some(
       ref => ref.isRead() && ref.identifier !== node,
     )
   ) {

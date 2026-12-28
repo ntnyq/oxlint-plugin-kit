@@ -35,8 +35,8 @@ export function isWriteTarget(node: ESTree.MemberExpression): boolean {
       }
       case 'Property': {
         if (
-          parent.value !== current ||
-          parent.parent.type !== 'ObjectPattern'
+          parent.value !== current
+          || parent.parent.type !== 'ObjectPattern'
         ) {
           return false
         }

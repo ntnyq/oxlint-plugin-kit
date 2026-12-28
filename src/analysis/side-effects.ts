@@ -47,19 +47,19 @@ function checkSideEffects(node: ESTree.Expression, depth: number): boolean {
     case 'ArrayExpression':
       return expression.elements.some(
         element =>
-          element !== null &&
-          (element.type === 'SpreadElement' ||
-            checkSideEffects(element, depth + 1)),
+          element !== null
+          && (element.type === 'SpreadElement'
+            || checkSideEffects(element, depth + 1)),
       )
     case 'ObjectExpression':
       // Converting a computed key to a property name can invoke user code.
       return expression.properties.some(
         property =>
-          property.type === 'SpreadElement' ||
-          (property.computed &&
-            (property.key.type === 'PrivateIdentifier' ||
-              evaluate(property.key, undefined, depth + 1) === undefined)) ||
-          checkSideEffects(property.value, depth + 1),
+          property.type === 'SpreadElement'
+          || (property.computed
+            && (property.key.type === 'PrivateIdentifier'
+              || evaluate(property.key, undefined, depth + 1) === undefined))
+          || checkSideEffects(property.value, depth + 1),
       )
     default:
       return evaluate(expression, undefined, depth) === undefined

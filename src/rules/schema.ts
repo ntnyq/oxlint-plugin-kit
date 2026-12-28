@@ -57,8 +57,8 @@ type SchemaObject<Schema> = Schema extends {
 }
   ? keyof Properties extends never
     ? EmptyObjectOptions<Schema>
-    : ObjectOptions<Schema, Properties> &
-        (Schema extends { additionalProperties: false }
+    : ObjectOptions<Schema, Properties>
+        & (Schema extends { additionalProperties: false }
           ? unknown
           : Record<string, unknown>)
   : EmptyObjectOptions<Schema>

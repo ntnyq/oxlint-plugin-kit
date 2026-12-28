@@ -40,10 +40,10 @@ export function getVueApiCall(
   const target = getImportedCalleePath(sourceCode, node)
 
   if (
-    target?.source === 'vue' &&
-    target.path.length === 1 &&
-    target.path[0] !== 'default' &&
-    !isVueCompilerMacro(sourceCode, node)
+    target?.source === 'vue'
+    && target.path.length === 1
+    && target.path[0] !== 'default'
+    && !isVueCompilerMacro(sourceCode, node)
   ) {
     return target.path[0]
   }

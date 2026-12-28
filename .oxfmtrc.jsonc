@@ -3,6 +3,7 @@
   "arrowParens": "avoid",
   "bracketSameLine": false,
   "bracketSpacing": true,
+  "experimentalOperatorPosition": "start",
   "embeddedLanguageFormatting": "auto",
   "endOfLine": "lf",
   "sortPackageJson": {
@@ -24,21 +25,22 @@
   "jsxSingleQuote": true,
   "objectWrap": "preserve",
   "overrides": [
-    {
-      "files": [
-        "**/types.ts",
-        "**/types/*.ts",
-        "**/constants.ts",
-        "**/constants/*.ts",
-        "**/utils.ts",
-        "**/utils/*.ts",
-      ],
-      "options": {
-        "jsdoc": {
-          "commentLineStrategy": "multiline",
-        },
-      },
-    },
+    // oxfmt has issues with jsdoc example tag
+    // {
+    //   "files": [
+    //     "**/types.ts",
+    //     "**/types/*.ts",
+    //     "**/constants.ts",
+    //     "**/constants/*.ts",
+    //     "**/utils.ts",
+    //     "**/utils/*.ts",
+    //   ],
+    //   "options": {
+    //     "jsdoc": {
+    //       "commentLineStrategy": "multiline",
+    //     },
+    //   },
+    // },
     {
       "files": ["**/*.{css,scss}"],
       "options": {

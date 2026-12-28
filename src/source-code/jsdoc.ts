@@ -15,9 +15,11 @@ function isFileJsdoc(value: string): boolean {
     .trim()
 
   return (
-    /^@(?:file|fileoverview|overview)(?![\w-])/imu.test(content) ||
-    (/^@(?:license|copyright|preserve)(?![\w-])/iu.test(content) &&
-      !/^@(?!(?:license|copyright|preserve)(?![\w-]))[\w-]+/imu.test(content))
+    /^@(?:file|fileoverview|overview)(?![\w-])/imu.test(content)
+    || (/^@(?:license|copyright|preserve)(?![\w-])/iu.test(content)
+      && !/^@(?!(?:license|copyright|preserve)(?![\w-]))[\w-]+/imu.test(
+        content,
+      ))
   )
 }
 
@@ -48,8 +50,8 @@ export function getDeclarationComments(
   let declaration = node
 
   if (
-    node.type === 'ExportNamedDeclaration' ||
-    node.type === 'ExportDefaultDeclaration'
+    node.type === 'ExportNamedDeclaration'
+    || node.type === 'ExportDefaultDeclaration'
   ) {
     if (!node.declaration) {
       return {
@@ -65,18 +67,18 @@ export function getDeclarationComments(
   let parent = declaration.parent
 
   while (
-    parent &&
-    isExpressionWrapper(parent) &&
-    parent.expression === declaration
+    parent
+    && isExpressionWrapper(parent)
+    && parent.expression === declaration
   ) {
     declaration = parent
     parent = declaration.parent
   }
 
   if (
-    (parent?.type === 'ExportNamedDeclaration' ||
-      parent?.type === 'ExportDefaultDeclaration') &&
-    parent.declaration === declaration
+    (parent?.type === 'ExportNamedDeclaration'
+      || parent?.type === 'ExportDefaultDeclaration')
+    && parent.declaration === declaration
   ) {
     anchors.add(parent)
   }
@@ -141,9 +143,9 @@ export function getDeclarationJsdoc(
 
   return comments.findLast(comment => {
     if (
-      comment.type !== 'Block' ||
-      !comment.value.startsWith('*') ||
-      isFileJsdoc(comment.value)
+      comment.type !== 'Block'
+      || !comment.value.startsWith('*')
+      || isFileJsdoc(comment.value)
     ) {
       return false
     }
@@ -151,9 +153,9 @@ export function getDeclarationJsdoc(
     const previous = sourceCode.getTokenBefore(comment)
 
     return (
-      !previous ||
-      previous.range[0] >= start ||
-      previous.loc.end.line < comment.loc.start.line
+      !previous
+      || previous.range[0] >= start
+      || previous.loc.end.line < comment.loc.start.line
     )
   })
 }

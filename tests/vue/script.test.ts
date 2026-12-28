@@ -120,6 +120,9 @@ run({
     'if (ok) { defineSlots() }',
     'defineExpose?.({}); Vue.defineProps(); foo(defineProps())',
     'const withDefaults = f; withDefaults(defineProps(), {})',
+    'withDefaults(other(), defineProps())',
+    'withDefaults?.(defineProps(), {})',
+    'export const model = defineModel()',
     'const props = wrap(withDefaults(defineProps(), {}))',
   ],
   invalid: [
@@ -242,6 +245,18 @@ run({
         { message: 'title|opts|string|Mod' },
       ],
     },
+    {
+      code: 'const props = withDefaults(defineProps<Props>(), defaults as const) satisfies Props',
+      errors: [{ message: 'props|-|Props|defaults' }],
+    },
+    {
+      code: "defineModel('title', ...args); defineProps(...args); defineEmits(...args)",
+      errors: [
+        { message: 'title|-|-|-' },
+        { message: 'props|-|-|-' },
+        { message: 'emits|-|-' },
+      ],
+    },
     { code: 'defineModel(`count`)', errors: [{ message: 'count|-|-|-' }] },
   ],
 })
@@ -289,6 +304,10 @@ run({
     {
       code: "import * as Vue from 'vue'; Vue.defineComponent(function () {}, { emits: [] }); Vue.defineComponent(setup as Setup, { name } as const)",
       errors: [{ message: '{ emits: [] }' }, { message: '{ name }' }],
+    },
+    {
+      code: "import { defineComponent } from 'vue'; defineComponent(helpers.setup, { name } satisfies Options)",
+      errors: [{ message: '{ name }' }],
     },
     {
       code: 'export default { props: [] } satisfies Options',

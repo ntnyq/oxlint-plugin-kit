@@ -171,8 +171,8 @@ run({
     create({ settings, sourceCode }) {
       function check(node: ESTree.Function | ESTree.ArrowFunctionExpression) {
         if (
-          node.parent.type !== 'VariableDeclarator' &&
-          node.parent.type !== 'Program'
+          node.parent.type !== 'VariableDeclarator'
+          && node.parent.type !== 'Program'
         ) {
           return
         }
@@ -190,6 +190,7 @@ run({
         ArrowFunctionExpression: check,
         FunctionExpression: check,
         FunctionDeclaration: check,
+        TSDeclareFunction: check,
       }
     },
   }),
@@ -226,6 +227,7 @@ run({
     },
     'const a = 1; const f = (a) => a',
     'const f = () => console.log(missing)',
+    { filename: 'ambient.ts', code: 'declare function f(): void' },
   ],
   invalid: [],
 })

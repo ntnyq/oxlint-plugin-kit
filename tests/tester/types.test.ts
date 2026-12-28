@@ -67,6 +67,9 @@ it('re-exports the tester case and run option types through the Vitest adapter',
     RunOptions<Definition>
   >()
   expectTypeOf<RunOptions<Definition>['rule']>().toEqualTypeOf<Definition>()
+  expectTypeOf<RunOptions<Definition>['options']>().toEqualTypeOf<
+    TestCases<Definition>['invalid'][number]['options']
+  >()
   expectTypeOf<RunOptions<Definition>['config']>().toEqualTypeOf<
     RuleTester.Config | null | undefined
   >()

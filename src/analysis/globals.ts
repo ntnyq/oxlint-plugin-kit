@@ -49,8 +49,8 @@ export function isGlobalIdentifier(
   const value = unwrapExpression(node)
 
   if (
-    value.type !== 'Identifier' ||
-    (name !== undefined && value.name !== name)
+    value.type !== 'Identifier'
+    || (name !== undefined && value.name !== name)
   ) {
     return false
   }
@@ -136,9 +136,9 @@ export function getGlobalName(
     const root = unwrapExpression(candidate)
 
     return (
-      root.type === 'Identifier' &&
-      roots.includes(root.name) &&
-      isGlobalIdentifier(root, sourceCode, undefined, options)
+      root.type === 'Identifier'
+      && roots.includes(root.name)
+      && isGlobalIdentifier(root, sourceCode, undefined, options)
     )
   }
 }

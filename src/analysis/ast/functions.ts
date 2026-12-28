@@ -38,15 +38,15 @@ export function getFunctionReturnExpression(
     }
 
     if (
-      statement.type === 'ExpressionStatement' &&
-      typeof statement.directive === 'string'
+      statement.type === 'ExpressionStatement'
+      && typeof statement.directive === 'string'
     ) {
       continue
     }
 
     if (
-      statement.type !== 'VariableDeclaration' ||
-      statement.kind !== 'const'
+      statement.type !== 'VariableDeclaration'
+      || statement.kind !== 'const'
     ) {
       return undefined
     }

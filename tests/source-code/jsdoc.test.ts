@@ -25,7 +25,12 @@ run({
           )
         },
         ExportNamedDeclaration(node) {
-          if (!node.declaration) {
+          if (node.declaration) {
+            assert.deepEqual(
+              getDeclarationComments(sourceCode, node),
+              getDeclarationComments(sourceCode, node.declaration),
+            )
+          } else {
             assert.equal(getDeclarationJsdoc(sourceCode, node), undefined)
             assert.deepEqual(getDeclarationComments(sourceCode, node), {
               comments: [],
@@ -38,6 +43,27 @@ run({
   }),
   config: { languageOptions: { parserOptions: { lang: 'ts' } } },
   valid: [
+    `
+    /** Public function. */
+    /* Ordinary comment. */
+    // Implementation note.
+    export function documented() {}
+  `,
+    `
+    /** @file-name Public function. */
+    function documented() {}
+    /**
+     * Module description.
+     * @FileOverview Utilities.
+     */
+    function internal() {}
+    /**
+     * @copyright Example
+     * @license MIT
+     * @preserve
+     */
+    function reserved() {}
+  `,
     `
     /** @file This is a file description. */
     function local() {} /** This comment is on the preceding line. */

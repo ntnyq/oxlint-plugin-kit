@@ -92,8 +92,8 @@ export function getBinaryValue(
   }
 
   if (
-    operator === '+' &&
-    (typeof left === 'string' || typeof right === 'string')
+    operator === '+'
+    && (typeof left === 'string' || typeof right === 'string')
   ) {
     return {
       value: String(left) + String(right),

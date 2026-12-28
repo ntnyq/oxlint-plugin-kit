@@ -112,3 +112,30 @@ run({
   ],
   invalid: [],
 })
+
+run({
+  name: 'rejects import definitions pointing to a local identifier',
+  rule: defineTypedRule({
+    create({ sourceCode }) {
+      return {
+        ImportSpecifier(node) {
+          const [variable] = sourceCode.getDeclaredVariables(node)
+
+          assert.ok(variable)
+          const [definition] = variable.defs
+
+          assert.ok(definition)
+          assert.equal(
+            getVariableImportBinding({
+              ...variable,
+              defs: [{ ...definition, node: node.local }],
+            }),
+            undefined,
+          )
+        },
+      }
+    },
+  }),
+  valid: ["import { value } from 'pkg'"],
+  invalid: [],
+})

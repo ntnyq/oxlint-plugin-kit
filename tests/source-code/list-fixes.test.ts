@@ -33,24 +33,23 @@ run({
           const expression = unwrapExpression(candidate)
 
           return (
-            (expression.type === 'Identifier' &&
-              expression.name === 'target') ||
-            (expression.type === 'VariableDeclarator' &&
-              sourceCode.getText(expression.id).includes('target')) ||
-            (expression.type === 'TSTypeParameter' &&
-              expression.name.name.startsWith('target')) ||
-            (expression.type === 'TSTypeReference' &&
-              expression.typeName.type === 'Identifier' &&
-              expression.typeName.name === 'target') ||
-            ((expression.type === 'TSInterfaceHeritage' ||
-              expression.type === 'TSClassImplements') &&
-              expression.expression.type === 'Identifier' &&
-              expression.expression.name === 'target') ||
-            (expression.type === 'ImportSpecifier' &&
-              expression.local.name === 'target') ||
-            ((expression.type === 'BinaryExpression' ||
-              expression.type === 'UpdateExpression') &&
-              sourceCode.getText(expression).startsWith('target'))
+            (expression.type === 'Identifier' && expression.name === 'target')
+            || (expression.type === 'VariableDeclarator'
+              && sourceCode.getText(expression.id).includes('target'))
+            || (expression.type === 'TSTypeParameter'
+              && expression.name.name.startsWith('target'))
+            || (expression.type === 'TSTypeReference'
+              && expression.typeName.type === 'Identifier'
+              && expression.typeName.name === 'target')
+            || ((expression.type === 'TSInterfaceHeritage'
+              || expression.type === 'TSClassImplements')
+              && expression.expression.type === 'Identifier'
+              && expression.expression.name === 'target')
+            || (expression.type === 'ImportSpecifier'
+              && expression.local.name === 'target')
+            || ((expression.type === 'BinaryExpression'
+              || expression.type === 'UpdateExpression')
+              && sourceCode.getText(expression).startsWith('target'))
           )
         })
 
@@ -180,12 +179,19 @@ run({
     { code: 'target, { x: 1 }.x', output: null, errors: 1 },
     { code: 'target, function() {}', output: null, errors: 1 },
     { code: 'run()\ntarget, [keep]', output: null, errors: 1 },
+    { code: 'run();\ntarget, [keep]', output: 'run();\n [keep]', errors: 1 },
+    { code: '(target, "use strict")', output: '( "use strict")', errors: 1 },
     { code: 'target, "use strict"', output: null, errors: 1 },
     { code: '"use strict", target', output: null, errors: 1 },
     { code: 'target, keep()', output: ' keep()', errors: 1 },
     { code: 'target, (keep)', output: ' (keep)', errors: 1 },
     { code: '`${target,keep}`', output: '`${keep}`', errors: 1 },
     { code: '`${keep,target}`', output: '`${keep}`', errors: 1 },
+    {
+      code: '(target, sideEffect(), obj.method)()',
+      output: '( sideEffect(), obj.method)()',
+      errors: 1,
+    },
     { code: '(target, obj.method)()', output: null, errors: 1 },
     {
       code: '(target,(target,obj.method))()',

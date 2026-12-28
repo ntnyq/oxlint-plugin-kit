@@ -52,9 +52,9 @@ export function evaluateScoped(
     )
 
     if (
-      !definition ||
-      definition.declarator.id !== definition.name ||
-      !isWithinInitializedRegion(definition.declarator, identifier)
+      !definition
+      || definition.declarator.id !== definition.name
+      || !isWithinInitializedRegion(definition.declarator, identifier)
     ) {
       return undefined
     }

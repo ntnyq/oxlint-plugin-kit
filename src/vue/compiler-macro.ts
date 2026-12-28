@@ -36,9 +36,9 @@ function getMacroName(
   const { callee } = node
 
   if (
-    node.optional ||
-    callee.type !== 'Identifier' ||
-    (expected !== undefined && callee.name !== expected)
+    node.optional
+    || callee.type !== 'Identifier'
+    || (expected !== undefined && callee.name !== expected)
   ) {
     return undefined
   }
@@ -58,8 +58,8 @@ function getMacroName(
   const binding = getVariableImportBinding(variable)
 
   // Type-only imports leave the value namespace free. Vue also allows same-name macro imports.
-  return binding?.typeOnly ||
-    (binding?.source === 'vue' && binding.importedName === name)
+  return binding?.typeOnly
+    || (binding?.source === 'vue' && binding.importedName === name)
     ? name
     : undefined
 }
@@ -94,12 +94,12 @@ function isDefaultsPair(
   const [first, defaults] = wrapper.arguments
 
   return (
-    first?.type === 'CallExpression' &&
-    defaults !== undefined &&
-    defaults.type !== 'SpreadElement' &&
-    (props
-      ? first === props &&
-        getMacroName(sourceCode, wrapper, 'withDefaults') !== undefined
+    first?.type === 'CallExpression'
+    && defaults !== undefined
+    && defaults.type !== 'SpreadElement'
+    && (props
+      ? first === props
+        && getMacroName(sourceCode, wrapper, 'withDefaults') !== undefined
       : getMacroName(sourceCode, first, 'defineProps') !== undefined)
   )
 }
@@ -138,14 +138,13 @@ export function analyzeMacro(
 
   // defineOptions and defineExpose must stand alone, even at the top level.
   if (
-    (parent.type === 'ExpressionStatement' &&
-      parent.parent.type === 'Program') ||
-    (name !== 'defineOptions' &&
-      name !== 'defineExpose' &&
-      parent.type === 'VariableDeclarator' &&
-      parent.init === expression &&
-      parent.parent.type === 'VariableDeclaration' &&
-      parent.parent.parent.type === 'Program')
+    (parent.type === 'ExpressionStatement' && parent.parent.type === 'Program')
+    || (name !== 'defineOptions'
+      && name !== 'defineExpose'
+      && parent.type === 'VariableDeclarator'
+      && parent.init === expression
+      && parent.parent.type === 'VariableDeclaration'
+      && parent.parent.parent.type === 'Program')
   ) {
     return {
       name,

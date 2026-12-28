@@ -89,8 +89,8 @@ export function getVariableImportBinding(
   const definition = variable.defs[0]
 
   if (
-    definition?.type !== 'ImportBinding' ||
-    definition.parent?.type !== 'ImportDeclaration'
+    definition?.type !== 'ImportBinding'
+    || definition.parent?.type !== 'ImportDeclaration'
   ) {
     return undefined
   }
@@ -112,8 +112,8 @@ export function getVariableImportBinding(
   }
 
   if (
-    specifier.type === 'ImportDefaultSpecifier' ||
-    specifier.type === 'ImportNamespaceSpecifier'
+    specifier.type === 'ImportDefaultSpecifier'
+    || specifier.type === 'ImportNamespaceSpecifier'
   ) {
     return {
       source: declaration.source.value,

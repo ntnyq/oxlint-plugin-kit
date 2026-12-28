@@ -17,9 +17,9 @@ function wouldExposeReference(
   const value = unwrapExpression(remaining)
 
   if (
-    value.type !== 'Identifier' &&
-    value.type !== 'MemberExpression' &&
-    value.type !== 'ChainExpression'
+    value.type !== 'Identifier'
+    && value.type !== 'MemberExpression'
+    && value.type !== 'ChainExpression'
   ) {
     return false
   }
@@ -33,10 +33,10 @@ function wouldExposeReference(
   const parent = expression.parent
 
   return (
-    (parent.type === 'CallExpression' && parent.callee === expression) ||
-    (parent.type === 'TaggedTemplateExpression' && parent.tag === expression) ||
-    (parent.type === 'UnaryExpression' &&
-      (parent.operator === 'delete' || parent.operator === 'typeof'))
+    (parent.type === 'CallExpression' && parent.callee === expression)
+    || (parent.type === 'TaggedTemplateExpression' && parent.tag === expression)
+    || (parent.type === 'UnaryExpression'
+      && (parent.operator === 'delete' || parent.operator === 'typeof'))
   )
 }
 
@@ -72,19 +72,19 @@ export function isUnsafeSequenceRemoval(
 ): boolean {
   const statement = sequence.parent
   const ungroupedStatement =
-    statement.type === 'ExpressionStatement' &&
-    statement.range[0] === sequence.range[0]
+    statement.type === 'ExpressionStatement'
+    && statement.range[0] === sequence.range[0]
 
   if (sequence.expressions.length === 2) {
     const remaining = sequence.expressions[1 - index]
 
     // A lone string at the start of a statement can become a directive.
     if (
-      remaining &&
-      (wouldExposeReference(sequence, remaining) ||
-        (ungroupedStatement &&
-          remaining.type === 'Literal' &&
-          typeof remaining.value === 'string'))
+      remaining
+      && (wouldExposeReference(sequence, remaining)
+        || (ungroupedStatement
+          && remaining.type === 'Literal'
+          && typeof remaining.value === 'string'))
     ) {
       return true
     }
@@ -101,21 +101,21 @@ export function isUnsafeSequenceRemoval(
   }
 
   if (
-    statement.type === 'ReturnStatement' ||
-    statement.type === 'ThrowStatement'
+    statement.type === 'ReturnStatement'
+    || statement.type === 'ThrowStatement'
   ) {
     // Only line breaks outside the removed span survive the edit.
     return (
-      !isPunctuator(sourceCode.getTokenBefore(sequence), '(') &&
-      next.loc.start.line !== span.loc.end.line
+      !isPunctuator(sourceCode.getTokenBefore(sequence), '(')
+      && next.loc.start.line !== span.loc.end.line
     )
   }
 
   if (statement.type === 'ForStatement' && statement.init === sequence) {
     // An ungrouped `let[...]` can turn the initializer into a declaration.
     return (
-      next.value === 'let' &&
-      isPunctuator(sourceCode.getTokenAfter(sequence), ';')
+      next.value === 'let'
+      && isPunctuator(sourceCode.getTokenAfter(sequence), ';')
     )
   }
 
@@ -132,9 +132,9 @@ export function isUnsafeSequenceRemoval(
   const before = sourceCode.getTokenBefore(statement)
 
   return (
-    !!before &&
-    !isPunctuator(before, ';') &&
-    !isPunctuator(before, '{') &&
-    canContinueExpression(next)
+    !!before
+    && !isPunctuator(before, ';')
+    && !isPunctuator(before, '{')
+    && canContinueExpression(next)
   )
 }

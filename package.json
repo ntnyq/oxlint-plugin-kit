@@ -44,6 +44,26 @@
     "./vitest-tester": {
       "types": "./dist/vitest-tester.d.mts",
       "default": "./dist/vitest-tester.mjs"
+    },
+    "./bun-tester": {
+      "types": "./dist/bun-tester.d.mts",
+      "default": "./dist/bun-tester.mjs"
+    },
+    "./jest-tester": {
+      "types": "./dist/jest-tester.d.mts",
+      "default": "./dist/jest-tester.mjs"
+    },
+    "./mocha-tester": {
+      "types": "./dist/mocha-tester.d.mts",
+      "default": "./dist/mocha-tester.mjs"
+    },
+    "./node-tester": {
+      "types": "./dist/node-tester.d.mts",
+      "default": "./dist/node-tester.mjs"
+    },
+    "./rstest-tester": {
+      "types": "./dist/rstest-tester.d.mts",
+      "default": "./dist/rstest-tester.mjs"
     }
   },
   "publishConfig": {
@@ -67,24 +87,42 @@
     "@oxlint/plugins": "^1.99.0"
   },
   "devDependencies": {
-    "@ntnyq/linter-rules": "^0.1.0",
+    "@jest/globals": "^30.5.2",
+    "@ntnyq/linter-rules": "^0.2.0",
     "@ntnyq/tsconfig": "^3.1.0",
+    "@rstest/core": "^1.0.0",
+    "@types/bun": "^1.5.0",
+    "@types/mocha": "^10.0.10",
     "@types/node": "^26.6.12",
     "bumpp": "^12.3.0",
     "husky": "^9.1.7",
+    "jest": "^30.5.2",
+    "mocha": "^12.0.3",
     "nano-staged": "^1.0.2",
     "npm-run-all2": "^9.1.0",
     "oxfmt": "^0.84.0",
     "oxlint": "^1.99.0",
-    "tsdown": "^0.23.11",
+    "tsdown": "^0.23.13",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   },
   "peerDependencies": {
+    "@jest/globals": "^30.0.0",
+    "@rstest/core": "^1.0.0",
+    "mocha": "^11.0.0 || ^12.0.0",
     "oxlint": "^1.94.0",
     "vitest": "^4.0.0 || ^5.0.0"
   },
   "peerDependenciesMeta": {
+    "@jest/globals": {
+      "optional": true
+    },
+    "@rstest/core": {
+      "optional": true
+    },
+    "mocha": {
+      "optional": true
+    },
     "oxlint": {
       "optional": true
     },
@@ -96,5 +134,5 @@
     "*.{js,ts,mjs,tsx}": "oxlint --fix --no-error-on-unmatched-pattern",
     "*": "oxfmt --no-error-on-unmatched-pattern"
   },
-  "packageManager": "pnpm@12.30.1"
+  "packageManager": "pnpm@12.31.0"
 }

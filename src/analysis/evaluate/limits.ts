@@ -57,9 +57,9 @@ export function evaluateWithinLimits(
   const value = result?.value
 
   if (
-    (typeof value === 'string' && value.length > MAX_SCOPED_STRING_LENGTH) ||
-    (typeof value === 'bigint' &&
-      (value >= SCOPED_BIGINT_LIMIT || value <= -SCOPED_BIGINT_LIMIT))
+    (typeof value === 'string' && value.length > MAX_SCOPED_STRING_LENGTH)
+    || (typeof value === 'bigint'
+      && (value >= SCOPED_BIGINT_LIMIT || value <= -SCOPED_BIGINT_LIMIT))
   ) {
     return undefined
   }

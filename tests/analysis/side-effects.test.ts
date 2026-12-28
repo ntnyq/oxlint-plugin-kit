@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { defineTypedRule, hasSideEffect } from '../../src'
+import { MAX_EVALUATION_DEPTH } from '../../src/analysis/evaluate/limits'
 import { run } from '../../src/tester/vitest'
 
 run({
@@ -39,6 +40,29 @@ run({
     { code: 'object[-1];', settings: { effect: true } },
     { code: 'object[/name/];', settings: { effect: true } },
     '(function () { return work() });',
+    {
+      name: 'checks the last array element within the depth limit',
+      code:
+        '['.repeat(MAX_EVALUATION_DEPTH - 1)
+        + '0'
+        + ']'.repeat(MAX_EVALUATION_DEPTH - 1),
+    },
+    {
+      name: 'treats an element beyond the depth limit as potentially effectful',
+      code:
+        '['.repeat(MAX_EVALUATION_DEPTH)
+        + '0'
+        + ']'.repeat(MAX_EVALUATION_DEPTH),
+      settings: { effect: true },
+    },
+    {
+      name: 'counts enclosing arrays and the object when evaluating computed keys',
+      code:
+        '['.repeat(MAX_EVALUATION_DEPTH - 2)
+        + '{[1 + 2]: 0}'
+        + ']'.repeat(MAX_EVALUATION_DEPTH - 2),
+      settings: { effect: true },
+    },
     '[1, , () => work()];',
     { code: '[work()];', settings: { effect: true } },
     { code: '[...items];', settings: { effect: true } },

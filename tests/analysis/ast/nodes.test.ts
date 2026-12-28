@@ -4,6 +4,7 @@ import { expect, expectTypeOf, it } from 'vitest'
 import {
   defineTypedRule,
   findAncestor,
+  getExecutionOwner,
   isNodeOfType,
   unwrapExpression,
 } from '../../../src'
@@ -89,6 +90,7 @@ run({
           assert.equal(findAncestor(node, 'ReturnStatement'), undefined)
         },
         Program(node) {
+          assert.equal(getExecutionOwner(node), node)
           assert.equal(findAncestor(node, 'Program'), undefined)
         },
       }

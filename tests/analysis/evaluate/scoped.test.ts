@@ -96,23 +96,23 @@ run({
     },
   }),
   valid: [
-    "const v0 = 'a';" +
-      Array.from(
+    "const v0 = 'a';"
+      + Array.from(
         { length: 30 },
         (_, i) => `const v${i + 1} = v${i} + v${i};`,
-      ).join('') +
-      'v30;',
-    'const v0 = 2n;' +
-      Array.from(
+      ).join('')
+      + 'v30;',
+    'const v0 = 2n;'
+      + Array.from(
         { length: 20 },
         (_, i) => `const v${i + 1} = v${i} * v${i};`,
-      ).join('') +
-      'v20;',
-    'const v0 = 1;' +
-      Array.from({ length: 3000 }, (_, i) => `const v${i + 1} = v${i};`).join(
+      ).join('')
+      + 'v20;',
+    'const v0 = 1;'
+      + Array.from({ length: 3000 }, (_, i) => `const v${i + 1} = v${i};`).join(
         '',
-      ) +
-      'v3000;',
+      )
+      + 'v3000;',
   ],
   invalid: [],
 })

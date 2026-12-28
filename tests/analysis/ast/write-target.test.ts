@@ -32,3 +32,23 @@ run({
   ],
   invalid: [],
 })
+
+run({
+  name: 'detached member expression',
+  rule: defineTypedRule({
+    create() {
+      return {
+        MemberExpression(node) {
+          assert.equal(isWriteTarget(node), true)
+          // Standalone AST fragments can lack Oxlint's parent links.
+          const detached = { ...node }
+
+          Reflect.deleteProperty(detached, 'parent')
+          assert.equal(isWriteTarget(detached), false)
+        },
+      }
+    },
+  }),
+  valid: ['state.count++'],
+  invalid: [],
+})

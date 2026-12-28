@@ -105,8 +105,8 @@ export type MessageDataFor<
   Messages extends Record<string, string>,
   Id extends string,
   RequireData extends boolean,
-> = PlaceholdersById<Messages>[Id &
-  keyof PlaceholdersById<Messages>] extends infer Names extends string
+> = PlaceholdersById<Messages>[Id
+  & keyof PlaceholdersById<Messages>] extends infer Names extends string
   ? [Names] extends [never]
     ? unknown
     : RequireData extends true
@@ -130,8 +130,8 @@ export type WithMessageData<
   never,
 ]
   ? Descriptor
-  : Descriptor &
-      (
+  : Descriptor
+      & (
         | { messageId?: null | undefined }
         | ({ messageId: MessageIdFor<Messages> } & MessageDataFor<
             Messages,

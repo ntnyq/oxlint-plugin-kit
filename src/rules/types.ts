@@ -138,8 +138,8 @@ export type RuleDiagnostic<
   WithMessageId<Diagnostic, MessageId, Messages>,
   Messages,
   true
-> &
-  ({ message: string } | { messageId: MessageId })
+>
+  & ({ message: string } | { messageId: MessageId })
 
 /**
  * An Oxlint context with a typed options tuple and diagnostic message IDs.

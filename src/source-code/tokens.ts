@@ -26,10 +26,10 @@ export function canContinueExpression(
   token: Token | null | undefined,
 ): boolean {
   return (
-    (token?.type === 'Template' && token.value.startsWith('`')) ||
-    token?.type === 'RegularExpression' ||
-    (isPunctuator(token) &&
-      ['(', '[', '+', '-', '<', '/'].includes(token.value))
+    (token?.type === 'Template' && token.value.startsWith('`'))
+    || token?.type === 'RegularExpression'
+    || (isPunctuator(token)
+      && ['(', '[', '+', '-', '<', '/'].includes(token.value))
   )
 }
 
@@ -111,8 +111,8 @@ export function isPunctuator(
  */
 export function isPunctuator(token: SourceToken, value?: string): boolean {
   return (
-    token?.type === 'Punctuator' &&
-    (value === undefined || token.value === value)
+    token?.type === 'Punctuator'
+    && (value === undefined || token.value === value)
   )
 }
 
@@ -133,9 +133,9 @@ export function isPunctuator(token: SourceToken, value?: string): boolean {
  */
 export function isComment(token: SourceToken): token is Comment {
   return (
-    token?.type === 'Line' ||
-    token?.type === 'Block' ||
-    token?.type === 'Shebang'
+    token?.type === 'Line'
+    || token?.type === 'Block'
+    || token?.type === 'Shebang'
   )
 }
 

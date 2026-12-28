@@ -55,11 +55,11 @@ export function getFunctionHeadLocation(
 
   const parent = node.parent
   const method =
-    (parent?.type === 'MethodDefinition' ||
-      parent?.type === 'TSAbstractMethodDefinition' ||
-      (parent?.type === 'Property' &&
-        (parent.method || parent.kind === 'get' || parent.kind === 'set'))) &&
-    parent.value === node
+    (parent?.type === 'MethodDefinition'
+      || parent?.type === 'TSAbstractMethodDefinition'
+      || (parent?.type === 'Property'
+        && (parent.method || parent.kind === 'get' || parent.kind === 'set')))
+    && parent.value === node
       ? parent
       : undefined
   const anchor = node.typeParameters ?? node.id ?? method?.key
@@ -132,8 +132,8 @@ export function getParenthesizedSpan(
   const parent = item.parent
 
   if (
-    !parent ||
-    ('params' in parent && parent.params.some(param => param === item))
+    !parent
+    || ('params' in parent && parent.params.some(param => param === item))
   ) {
     return item
   }
@@ -143,11 +143,11 @@ export function getParenthesizedSpan(
   let after = sourceCode.getTokenAfter(item)
 
   while (
-    isPunctuator(before, '(') &&
-    isPunctuator(after, ')') &&
-    before.range[0] >= parent.range[0] &&
-    after.range[1] <= parent.range[1] &&
-    !isParentDelimiter(parent, item, after, sourceCode, before)
+    isPunctuator(before, '(')
+    && isPunctuator(after, ')')
+    && before.range[0] >= parent.range[0]
+    && after.range[1] <= parent.range[1]
+    && !isParentDelimiter(parent, item, after, sourceCode, before)
   ) {
     span = getTokenSpan(before, after)
     before = sourceCode.getTokenBefore(before)

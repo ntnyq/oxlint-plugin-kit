@@ -142,12 +142,12 @@ export function isExpressionWrapper(
   node: ESTree.Node,
 ): node is ExpressionWrapper {
   return (
-    node.type === 'ParenthesizedExpression' ||
-    node.type === 'TSAsExpression' ||
-    node.type === 'TSInstantiationExpression' ||
-    node.type === 'TSNonNullExpression' ||
-    node.type === 'TSSatisfiesExpression' ||
-    node.type === 'TSTypeAssertion'
+    node.type === 'ParenthesizedExpression'
+    || node.type === 'TSAsExpression'
+    || node.type === 'TSInstantiationExpression'
+    || node.type === 'TSNonNullExpression'
+    || node.type === 'TSSatisfiesExpression'
+    || node.type === 'TSTypeAssertion'
   )
 }
 
@@ -236,8 +236,8 @@ export function unwrapExpression(
   let expression = node
 
   while (
-    isExpressionWrapper(expression) ||
-    expression.type === 'ChainExpression'
+    isExpressionWrapper(expression)
+    || expression.type === 'ChainExpression'
   ) {
     if (expression.type === 'ChainExpression' && !options?.unwrapChain) {
       break
@@ -271,10 +271,10 @@ export function getExecutionOwner(node: ESTree.Node): ESTree.Node {
     current = current.parent
 
     if (
-      current.type === 'Program' ||
-      current.type === 'FunctionDeclaration' ||
-      current.type === 'FunctionExpression' ||
-      current.type === 'ArrowFunctionExpression'
+      current.type === 'Program'
+      || current.type === 'FunctionDeclaration'
+      || current.type === 'FunctionExpression'
+      || current.type === 'ArrowFunctionExpression'
     ) {
       return current
     }

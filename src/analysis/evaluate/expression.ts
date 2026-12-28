@@ -79,8 +79,8 @@ function evaluateExpression(
     }
     case 'BinaryExpression': {
       if (
-        expression.operator === 'in' ||
-        expression.operator === 'instanceof'
+        expression.operator === 'in'
+        || expression.operator === 'instanceof'
       ) {
         return undefined
       }
@@ -89,9 +89,9 @@ function evaluateExpression(
       const right = evaluateChild(expression.right)
 
       return (
-        left &&
-        right &&
-        getBinaryValue(expression.operator, left.value, right.value)
+        left
+        && right
+        && getBinaryValue(expression.operator, left.value, right.value)
       )
     }
     case 'LogicalExpression':

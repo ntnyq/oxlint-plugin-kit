@@ -82,6 +82,23 @@ run({
   ],
 })
 
+run({
+  name: 'shared-debugger-options',
+  rule: debuggerRule,
+  options: [{ enabled: false }],
+  valid: ['debugger;', { code: 'if (true) debugger;' }],
+  invalid: [
+    { code: 'debugger;', options: [], errors: 1 },
+    { code: 'if (true) debugger;', options: [{}], errors: 1 },
+  ],
+})
+
+runClassic('shared-classic-options', debuggerRule, {
+  options: [{ enabled: false }],
+  valid: ['debugger;'],
+  invalid: [{ code: 'debugger;', options: [], errors: 1 }],
+})
+
 it('checks tester options, error IDs and suggestion IDs from the rule', () => {
   const invalidOptions = { code: 'debugger;', options: [{ enabled: 'no' }] }
 
@@ -89,6 +106,8 @@ it('checks tester options, error IDs and suggestion IDs from the rule', () => {
     run({
       name: 'invalid-test-types',
       rule: debuggerRule,
+      // @ts-expect-error -- Only the rule determines the suite option types.
+      options: [{ enabled: 'no' }],
       valid: [
         // @ts-expect-error -- Tests provide overrides from the rule's option tuple.
         invalidOptions,
@@ -113,6 +132,8 @@ it('checks tester options, error IDs and suggestion IDs from the rule', () => {
       invalid: [],
     })
     runClassic('invalid-test-types', debuggerRule, {
+      // @ts-expect-error -- Shared options are inferred from the second argument.
+      options: [{ enabled: 'no' }],
       valid: [],
       invalid: [
         {
@@ -177,6 +198,10 @@ const plainRule: Rule = {
   create(context) {
     return {
       DebuggerStatement(node) {
+        if (!context.options[0]) {
+          return
+        }
+
         context.report({
           node,
           messageId: 'plain',
@@ -187,10 +212,11 @@ const plainRule: Rule = {
 }
 
 const plainCases: TestCases<typeof plainRule> = {
+  options: [true],
   valid: [
     {
-      code: 'const a = 1;',
-      options: [true],
+      code: 'debugger;',
+      options: [false],
     },
   ],
   invalid: [
@@ -204,5 +230,13 @@ const plainCases: TestCases<typeof plainRule> = {
     },
   ],
 }
+
+run({
+  name: 'shared-plain-options',
+  rule: plainRule,
+  options: [true],
+  valid: [{ code: 'debugger;', options: [false] }],
+  invalid: [{ code: 'debugger;', errors: 1 }],
+})
 
 runClassic('plain-oxlint-rule', plainRule, plainCases, null)

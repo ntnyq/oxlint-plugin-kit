@@ -140,6 +140,105 @@ it('runs valid and invalid cases with run and runClassic', () => {
   })
 })
 
+const modules = join(root, 'node_modules')
+const runners = [
+  ['node', process.execPath, ['--test']],
+  ['bun', 'bun', ['test']],
+  ['mocha', process.execPath, [join(modules, 'mocha/bin/mocha.js')]],
+  [
+    'jest',
+    process.execPath,
+    [
+      '--experimental-vm-modules',
+      join(modules, 'jest/bin/jest.js'),
+      '--runInBand',
+      '--config={"transform":{}}',
+    ],
+  ],
+  [
+    'rstest',
+    process.execPath,
+    [join(modules, '@rstest/core/bin/rstest.js'), 'run'],
+  ],
+] as const
+
+for (const [runner, command, args] of runners) {
+  // The packed consumer only installs Oxlint and Vitest. Bun is a separate runtime.
+  const skip =
+    (consumer && runner !== 'node')
+    || (runner === 'bun' && spawnSync('bun', ['--version']).status !== 0)
+
+  it.skipIf(skip)(`runs both tester APIs under ${runner}`, () => {
+    const filename = `./${runner}.test.mjs`
+    const report = `${runner}.log`
+
+    writeFileSync(
+      join(directory, filename),
+      `
+      import { appendFileSync } from 'node:fs'
+      import { run, runClassic } from 'oxlint-plugin-kit/${runner}-tester'
+
+      const rule = {
+        meta: { fixable: 'code', schema: [{ type: 'string' }] },
+        create(context) {
+          const [mode = 'default'] = context.options
+          return {
+            DebuggerStatement(node) {
+              if (mode === 'off') return
+              context.report({ node, message: mode, fix: fixer => fixer.remove(node) })
+            },
+          }
+        },
+      }
+      function record(label) {
+        return () => appendFileSync('${report}', label + '\\n')
+      }
+      const diagnostic = { code: 'debugger;', output: '' }
+      const disabled = {
+        options: ['off'],
+        valid: ['debugger;', { code: 'debugger', after: record('valid inherit') }],
+        invalid: [
+          { ...diagnostic, options: ['on'], errors: ['on'], after: record('invalid override') },
+          { ...diagnostic, code: 'debugger', options: [], errors: ['default'], after: record('reset') },
+        ],
+      }
+      const enabled = {
+        options: ['on'],
+        valid: [{ code: 'debugger;', options: ['off'], after: record('valid override') }],
+        invalid: [{ ...diagnostic, errors: ['on'], after: record('invalid inherit') }],
+      }
+      for (const [name, cases] of Object.entries({ disabled, enabled })) {
+        run({ name: 'object-' + name, rule, ...cases })
+        runClassic('classic-' + name, rule, cases)
+      }
+    `,
+    )
+    const result = spawnSync(command, [...args, filename], {
+      cwd: directory,
+      encoding: 'utf8',
+    })
+
+    if (result.status !== 0) {
+      throw result.error ?? new Error(result.stderr + result.stdout)
+    }
+
+    const expected = [
+      'valid inherit',
+      'valid override',
+      'invalid inherit',
+      'invalid override',
+      'reset',
+    ]
+
+    expect(
+      readFileSync(join(directory, report), 'utf8')
+        .trim()
+        .split('\n')
+        .toSorted(),
+    ).toEqual([...expected, ...expected].toSorted())
+  })
+}
+
 it('keeps simultaneous TSX fixes parseable and preserves suppressed imports', () => {
   const source = join(directory, 'source.tsx')
   const plugin = join(directory, 'plugin.mjs')

@@ -72,8 +72,8 @@ export function getStaticObject(
       : unwrapExpression(input)
 
     if (
-      expression.type !== 'ObjectExpression' ||
-      expression.properties.length > remaining
+      expression.type !== 'ObjectExpression'
+      || expression.properties.length > remaining
     ) {
       return undefined
     }

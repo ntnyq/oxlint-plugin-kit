@@ -65,12 +65,12 @@ run({
   }),
   config: { languageOptions: { parserOptions: { lang: 'ts' } } },
   valid: [
-    'async function foo<T extends () => number>(x: T) { return x() }\n' +
-      'const arrow = (x: number) => (x + 1)\n' +
-      'const obj = { async ["read"]() {} }\n' +
-      'const props = { named: function named() {}, anonymous: function() {}, get size() { return 0 }, set size(value) {} }\n' +
-      'class Box { field = function() {}; static method() {} }\n' +
-      'abstract class Contract { abstract ["task"]<T>(value: T): void; }',
+    'async function foo<T extends () => number>(x: T) { return x() }\n'
+      + 'const arrow = (x: number) => (x + 1)\n'
+      + 'const obj = { async ["read"]() {} }\n'
+      + 'const props = { named: function named() {}, anonymous: function() {}, get size() { return 0 }, set size(value) {} }\n'
+      + 'class Box { field = function() {}; static method() {} }\n'
+      + 'abstract class Contract { abstract ["task"]<T>(value: T): void; }',
   ],
   invalid: [],
 })
@@ -128,10 +128,10 @@ run({
     },
   }),
   valid: [
-    '// oxlint-disable-next-line no-console, custom/rule -- reason\n' +
-      'console.log(obj)\n' +
-      '/* eslint-enable */\n' +
-      '/* oxlint-disable-line\nno-console */',
+    '// oxlint-disable-next-line no-console, custom/rule -- reason\n'
+      + 'console.log(obj)\n'
+      + '/* eslint-enable */\n'
+      + '/* oxlint-disable-line\nno-console */',
   ],
   invalid: [],
 })
@@ -225,5 +225,31 @@ run({
       settings: { ranges: ['(target)'] },
     },
   ],
+  invalid: [],
+})
+
+run({
+  name: 'explicit parenthesized expression',
+  rule: defineTypedRule({
+    create({ sourceCode }) {
+      return {
+        ExpressionStatement(statement) {
+          // Model a parser that preserves parentheses as an AST node.
+          const wrapper: ESTree.ParenthesizedExpression = {
+            ...statement,
+            loc: statement.loc,
+            range: statement.range,
+            type: 'ParenthesizedExpression',
+            parent: statement,
+          }
+          const inner = { ...statement.expression, parent: wrapper }
+
+          wrapper.expression = inner
+          assert.equal(getParenthesizedSpan(sourceCode, inner), wrapper)
+        },
+      }
+    },
+  }),
+  valid: ['(value)'],
   invalid: [],
 })
