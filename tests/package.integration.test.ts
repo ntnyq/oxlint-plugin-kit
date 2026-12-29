@@ -214,6 +214,7 @@ for (const [runner, command, args] of runners) {
     `,
     )
     const result = spawnSync(command, [...args, filename], {
+      env: runner === 'bun' ? { ...process.env, CI: 'true' } : process.env,
       cwd: directory,
       encoding: 'utf8',
     })
