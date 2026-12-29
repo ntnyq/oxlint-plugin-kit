@@ -1,7 +1,8 @@
-import type { ESTree, SourceCode } from '@oxlint/plugins'
-import { unwrapExpression } from '../analysis/ast/nodes'
-import { isVueApiCall } from './api-call'
-import { isVueCompilerMacro } from './compiler-macro'
+import type { ESTree } from '@oxlint/plugins'
+import { unwrapExpression } from '../../analysis/ast/nodes'
+import { isVueApiCall } from '../api/calls'
+import { isVueCompilerMacro } from '../macros/compiler'
+import type { VueSourceCode } from '../types'
 
 /**
  * Finds inline options in a default export, `defineComponent` or `defineOptions`.
@@ -19,7 +20,7 @@ import { isVueCompilerMacro } from './compiler-macro'
  * ```
  */
 export function getVueComponentOptions(
-  sourceCode: Pick<SourceCode, 'getScope'>,
+  sourceCode: VueSourceCode,
   node: ESTree.ExportDefaultDeclaration | ESTree.CallExpression,
 ): ESTree.ObjectExpression | undefined {
   const expression =

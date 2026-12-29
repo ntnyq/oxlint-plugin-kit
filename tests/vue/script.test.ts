@@ -4,6 +4,9 @@ import { expect, expectTypeOf, it } from 'vitest'
 import { defineTypedRule } from '../../src'
 import { run } from '../../src/tester/vitest'
 import {
+  BUILT_IN_VUE_LIFECYCLE_HOOKS,
+  BUILT_IN_VUE_MACROS,
+  BUILT_IN_VUE_REF_APIS,
   getDefineEmits,
   getDefineModel,
   getDefineProps,
@@ -15,6 +18,16 @@ import {
   isVueFile,
 } from '../../src/vue'
 import type { VueCompilerMacro } from '../../src/vue'
+
+it('exports built-in Vue names as readonly tuples', () => {
+  expectTypeOf<
+    (typeof BUILT_IN_VUE_MACROS)[number]
+  >().toEqualTypeOf<VueCompilerMacro>()
+  expect(BUILT_IN_VUE_MACROS).toContain('withDefaults')
+  expect(BUILT_IN_VUE_REF_APIS).toContain('useTemplateRef')
+  expect(BUILT_IN_VUE_REF_APIS).not.toContain('computed')
+  expect(BUILT_IN_VUE_LIFECYCLE_HOOKS).toContain('onMounted')
+})
 
 it('checks the filename suffix', () => {
   expect(isVueFile('src/App.vue')).toBe(true)

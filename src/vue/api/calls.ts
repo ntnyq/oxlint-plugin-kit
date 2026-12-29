@@ -1,6 +1,7 @@
-import type { ESTree, SourceCode } from '@oxlint/plugins'
-import { getImportedCalleePath } from '../analysis/imports/paths'
-import { isVueCompilerMacro } from './compiler-macro'
+import type { ESTree } from '@oxlint/plugins'
+import { isVueCompilerMacro } from '../macros/compiler'
+import type { VueSourceCode } from '../types'
+import { getVueApi, matchesVueApi } from './bindings'
 
 /**
  * Checks for a case-sensitive `.vue` suffix.
@@ -34,28 +35,22 @@ export function isVueFile(filename: string): boolean {
  * ```
  */
 export function getVueApiCall(
-  sourceCode: Pick<SourceCode, 'getScope'>,
+  sourceCode: VueSourceCode,
   node: ESTree.CallExpression,
 ): string | undefined {
-  const target = getImportedCalleePath(sourceCode, node)
+  const api = getVueApi(sourceCode, node.callee)
 
-  if (
-    target?.source === 'vue'
-    && target.path.length === 1
-    && target.path[0] !== 'default'
-    && !isVueCompilerMacro(sourceCode, node)
-  ) {
-    return target.path[0]
-  }
-
-  return undefined
+  return api !== undefined && !isVueCompilerMacro(sourceCode, node)
+    ? api
+    : undefined
 }
 
 /**
  * Checks whether a call resolves to a named Vue export.
  * @param sourceCode - Oxlint source code used to resolve bindings in the current script.
  * @param node - Call to inspect.
- * @param name - Original export name. Omit to match any named Vue API.
+ * @param name - Original export name or list. Omit to match any named Vue API.
+ * @param others - Additional export names.
  * @returns Whether the call matches the requested API after excluding compiler macros.
  *
  * @example
@@ -67,11 +62,12 @@ export function getVueApiCall(
  * ```
  */
 export function isVueApiCall(
-  sourceCode: Pick<SourceCode, 'getScope'>,
+  sourceCode: VueSourceCode,
   node: ESTree.CallExpression,
-  name?: string,
+  name?: string | readonly string[],
+  ...others: string[]
 ): boolean {
   const api = getVueApiCall(sourceCode, node)
 
-  return api !== undefined && (name === undefined || name === api)
+  return matchesVueApi(api, name, others)
 }

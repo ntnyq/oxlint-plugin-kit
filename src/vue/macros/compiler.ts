@@ -1,25 +1,9 @@
-import type { ESTree, SourceCode } from '@oxlint/plugins'
-import { isExpressionWrapper } from '../analysis/ast/nodes'
-import { getVariableImportBinding } from '../analysis/imports/bindings'
-import { findReference } from '../analysis/scope'
-
-/**
- * Built-in Vue script setup macro names.
- */
-const macros = [
-  'defineProps',
-  'defineEmits',
-  'defineModel',
-  'defineExpose',
-  'defineOptions',
-  'defineSlots',
-  'withDefaults',
-] as const
-
-/**
- * A compiler macro recognized in Vue script setup syntax.
- */
-export type VueCompilerMacro = (typeof macros)[number]
+import type { ESTree } from '@oxlint/plugins'
+import { isExpressionWrapper } from '../../analysis/ast/nodes'
+import { getVariableImportBinding } from '../../analysis/imports/bindings'
+import { findReference } from '../../analysis/scope'
+import { BUILT_IN_VUE_MACROS } from '../constants'
+import type { VueCompilerMacro, VueSourceCode } from '../types'
 
 /**
  * Finds an unshadowed macro identifier without checking the enclosing statement.
@@ -29,7 +13,7 @@ export type VueCompilerMacro = (typeof macros)[number]
  * @returns The matching name, or `undefined` for a shadowed or unsupported call.
  */
 function getMacroName(
-  sourceCode: Pick<SourceCode, 'getScope'>,
+  sourceCode: VueSourceCode,
   node: ESTree.CallExpression,
   expected?: VueCompilerMacro,
 ) {
@@ -43,7 +27,7 @@ function getMacroName(
     return undefined
   }
 
-  const name = macros.find(macro => macro === callee.name)
+  const name = BUILT_IN_VUE_MACROS.find(macro => macro === callee.name)
 
   if (!name) {
     return undefined
@@ -69,7 +53,7 @@ function getMacroName(
  * @param node - Macro call or its enclosing `withDefaults` call.
  * @returns The outermost parenthesized or TypeScript wrapper, or the call itself.
  */
-function outerExpression(node: ESTree.CallExpression): ESTree.Expression {
+function getOuterExpression(node: ESTree.CallExpression): ESTree.Expression {
   let current: ESTree.Expression = node
 
   while (isExpressionWrapper(current.parent)) {
@@ -86,8 +70,8 @@ function outerExpression(node: ESTree.CallExpression): ESTree.Expression {
  * @param props - Already verified `defineProps` call. If omitted, the wrapper name is already verified.
  * @returns Whether the first argument is a direct `defineProps` call followed by a non-spread default argument.
  */
-function isDefaultsPair(
-  sourceCode: Pick<SourceCode, 'getScope'>,
+function isWithDefaultsPair(
+  sourceCode: VueSourceCode,
   wrapper: ESTree.CallExpression,
   props?: ESTree.CallExpression,
 ) {
@@ -112,20 +96,23 @@ function isDefaultsPair(
  * @returns The name and any enclosing `withDefaults` call, or `undefined` for an invalid match.
  */
 export function analyzeMacro(
-  sourceCode: Pick<SourceCode, 'getScope'>,
+  sourceCode: VueSourceCode,
   node: ESTree.CallExpression,
   expected?: VueCompilerMacro,
 ) {
   const name = getMacroName(sourceCode, node, expected)
 
-  if (!name || (name === 'withDefaults' && !isDefaultsPair(sourceCode, node))) {
+  if (
+    !name
+    || (name === 'withDefaults' && !isWithDefaultsPair(sourceCode, node))
+  ) {
     return undefined
   }
 
   let wrapper: ESTree.CallExpression | undefined
 
   if (name === 'defineProps' && node.parent.type === 'CallExpression') {
-    if (!isDefaultsPair(sourceCode, node.parent, node)) {
+    if (!isWithDefaultsPair(sourceCode, node.parent, node)) {
       return undefined
     }
 
@@ -133,7 +120,7 @@ export function analyzeMacro(
   }
 
   // Only unwrap after checking the pair so an assertion around the inner call breaks the match.
-  const expression = outerExpression(wrapper ?? node)
+  const expression = getOuterExpression(wrapper ?? node)
   const { parent } = expression
 
   // defineOptions and defineExpose must stand alone, even at the top level.
@@ -149,6 +136,7 @@ export function analyzeMacro(
     return {
       name,
       wrapper,
+      declarator: parent.type === 'VariableDeclarator' ? parent : undefined,
     }
   }
 
@@ -171,7 +159,7 @@ export function analyzeMacro(
  * ```
  */
 export function getVueCompilerMacro(
-  sourceCode: Pick<SourceCode, 'getScope'>,
+  sourceCode: VueSourceCode,
   node: ESTree.CallExpression,
 ): VueCompilerMacro | undefined {
   return analyzeMacro(sourceCode, node)?.name
@@ -193,7 +181,7 @@ export function getVueCompilerMacro(
  * ```
  */
 export function isVueCompilerMacro(
-  sourceCode: Pick<SourceCode, 'getScope'>,
+  sourceCode: VueSourceCode,
   node: ESTree.CallExpression,
   name?: VueCompilerMacro,
 ): boolean {

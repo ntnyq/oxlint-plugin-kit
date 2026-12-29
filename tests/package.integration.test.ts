@@ -324,17 +324,24 @@ it('keeps simultaneous TSX fixes parseable and preserves suppressed imports', ()
 
 it('isolates Vue guide rules across script blocks and files', () => {
   const guide = readFileSync(join(root, 'docs/vue.md'), 'utf8')
-  const [example, options] = Array.from(
+  const examples = Array.from(
     guide.matchAll(/```ts\s+(.*?)```/gsu),
     match => match[1],
   )
 
-  expect(example).toBeDefined()
-  expect(options).toBeDefined()
-  writeFileSync(join(directory, 'vue-rule.ts'), String(example))
-  writeFileSync(join(directory, 'vue-options.ts'), String(options))
-  checkTypes('vue-rule.ts')
-  checkTypes('vue-options.ts')
+  for (const [name, filename] of [
+    ['checkScript', 'vue-rule.ts'],
+    ['checkOptions', 'vue-options.ts'],
+    ['checkDefaults', 'vue-defaults.ts'],
+  ] as const) {
+    const example = examples.find(block =>
+      block?.includes(`export const ${name} =`),
+    )
+
+    expect(example).toBeDefined()
+    writeFileSync(join(directory, filename), String(example))
+    checkTypes(filename)
+  }
 
   const plugin = join(directory, 'vue-plugin.mjs')
   const config = join(directory, 'vue.json')
@@ -347,12 +354,16 @@ it('isolates Vue guide rules across script blocks and files', () => {
     '<script setup lang="ts">',
     'r(1)', // The import alias belongs to the other script block.
     'const value = defineModel<string>()',
+    'interface Base { title: string }',
+    'interface Named extends Base { subtitle?: string }',
+    'type Props = Named & { count?: number }',
+    'withDefaults(defineProps<Props>(), { title: "" })',
     "const named = defineModel<number>('count')",
     '</script>',
   ].join('\n')
 
   const normal = `<script lang="ts">
-    import { defineComponent, ref as r } from 'vue'
+    import { defineComponent, shallowRef as r } from 'vue'
     const defineModel = () => r(0)
     defineModel()
     export default (defineComponent(() => null, { name: 'Normal' }) as Component) satisfies Component
@@ -362,7 +373,20 @@ it('isolates Vue guide rules across script blocks and files', () => {
     r(0)
     defineModel()
   </script>`
+  const imported = `<script setup lang="ts">
+    import type { Props } from './form'
+    withDefaults(defineProps<Props<'edit'>>(), { label: '' })
+  </script>`
+
+  writeFileSync(
+    join(directory, 'form.ts'),
+    `
+    type Fields = { label?: string; id: number }
+    export type Props<T> = T extends 'edit' ? { [K in keyof Fields]-?: Fields[K] } : {}
+  `,
+  )
   const files = Object.entries({
+    'Imported.vue': imported,
     'App.vue': code,
     'Normal.vue': normal,
     'Setup.vue': setup,
@@ -378,8 +402,9 @@ it('isolates Vue guide rules across script blocks and files', () => {
   writeFileSync(
     plugin,
     `import { checkScript } from './vue-rule.ts'
+    import { checkDefaults } from './vue-defaults.ts'
     import { checkOptions } from './vue-options.ts'
-    export default { meta: { name: 'fixture' }, rules: { script: checkScript, options: checkOptions } }
+    export default { meta: { name: 'fixture' }, rules: { script: checkScript, options: checkOptions, defaults: checkDefaults } }
   `,
   )
   writeFileSync(
@@ -388,7 +413,11 @@ it('isolates Vue guide rules across script blocks and files', () => {
       plugins: [],
       jsPlugins: [plugin],
       categories: { correctness: 'off' },
-      rules: { 'fixture/script': 'error', 'fixture/options': 'error' },
+      rules: {
+        'fixture/script': 'error',
+        'fixture/options': 'error',
+        'fixture/defaults': 'error',
+      },
     }),
   )
   const lint = spawnSync(
@@ -403,11 +432,23 @@ it('isolates Vue guide rules across script blocks and files', () => {
   })
   const { diagnostics } = JSON.parse(lint.stdout)
 
-  expect(diagnostics).toHaveLength(5)
+  expect(diagnostics).toHaveLength(7)
 
   for (const [filename, rule, message, offset] of [
+    [
+      'Imported.vue',
+      'defaults',
+      'Review the default for this required prop.',
+      imported.indexOf('defineProps'),
+    ],
     ['App.vue', 'script', 'Review this ref.', code.indexOf('r(0)')],
     ['App.vue', 'script', 'Use a named model.', code.indexOf('defineModel')],
+    [
+      'App.vue',
+      'defaults',
+      'Review the default for this required prop.',
+      code.indexOf('title: string'),
+    ],
     ['Normal.vue', 'script', 'Review this ref.', normal.indexOf('r(0)')],
     [
       'Normal.vue',

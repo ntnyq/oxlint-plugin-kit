@@ -21,6 +21,7 @@
     "rstest",
     "tsdown",
     "tsgo",
+    "Uncapitalize",
     "unrs",
     "unshadowed",
     "vite",

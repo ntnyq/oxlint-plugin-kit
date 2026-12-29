@@ -1,6 +1,7 @@
-import type { ESTree, SourceCode } from '@oxlint/plugins'
-import { unwrapExpression } from '../analysis/ast/nodes'
-import { analyzeMacro, isVueCompilerMacro } from './compiler-macro'
+import type { ESTree } from '@oxlint/plugins'
+import { unwrapExpression } from '../../analysis/ast/nodes'
+import type { VueSourceCode } from '../types'
+import { analyzeMacro, isVueCompilerMacro } from './compiler'
 
 /**
  * Reads a positional argument without expanding spreads.
@@ -8,7 +9,7 @@ import { analyzeMacro, isVueCompilerMacro } from './compiler-macro'
  * @param index - Zero-based position in the argument list.
  * @returns The unwrapped expression, or `undefined` for a missing or spread argument.
  */
-function argumentAt(
+function getArgumentAt(
   node: ESTree.CallExpression,
   index: number,
 ): ESTree.Expression | undefined {
@@ -35,7 +36,7 @@ function argumentAt(
  * ```
  */
 export function getDefineProps(
-  sourceCode: Pick<SourceCode, 'getScope'>,
+  sourceCode: VueSourceCode,
   node: ESTree.CallExpression,
 ) {
   const macro = analyzeMacro(sourceCode, node, 'defineProps')
@@ -47,9 +48,9 @@ export function getDefineProps(
   const { wrapper } = macro
 
   return {
-    runtime: argumentAt(node, 0),
+    runtime: getArgumentAt(node, 0),
     typeArgument: node.typeArguments?.params[0],
-    defaults: wrapper && argumentAt(wrapper, 1),
+    defaults: wrapper && getArgumentAt(wrapper, 1),
   }
 }
 
@@ -68,7 +69,7 @@ export function getDefineProps(
  * ```
  */
 export function getDefineEmits(
-  sourceCode: Pick<SourceCode, 'getScope'>,
+  sourceCode: VueSourceCode,
   node: ESTree.CallExpression,
 ) {
   if (!isVueCompilerMacro(sourceCode, node, 'defineEmits')) {
@@ -76,7 +77,7 @@ export function getDefineEmits(
   }
 
   return {
-    runtime: argumentAt(node, 0),
+    runtime: getArgumentAt(node, 0),
     typeArgument: node.typeArguments?.params[0],
   }
 }
@@ -98,7 +99,7 @@ export function getDefineEmits(
  * ```
  */
 export function getDefineModel(
-  sourceCode: Pick<SourceCode, 'getScope'>,
+  sourceCode: VueSourceCode,
   node: ESTree.CallExpression,
 ) {
   if (
@@ -108,7 +109,7 @@ export function getDefineModel(
     return undefined
   }
 
-  const first = argumentAt(node, 0)
+  const first = getArgumentAt(node, 0)
   const name =
     first?.type === 'Literal' && typeof first.value === 'string'
       ? first.value
@@ -118,8 +119,63 @@ export function getDefineModel(
 
   return {
     name: name ?? 'modelValue',
-    options: name == null ? first : argumentAt(node, 1),
+    options: name == null ? first : getArgumentAt(node, 1),
     typeArgument: node.typeArguments?.params[0],
     modifiersType: node.typeArguments?.params[1],
+  }
+}
+
+/**
+ * Reads the slots type from an unshadowed defineSlots call.
+ * @param sourceCode - Scope access for resolving bindings in the current script.
+ * @param node - Call expression to inspect.
+ * @returns An object holding the first type argument if present, or `undefined` for an unmatched call.
+ *
+ * @example
+ * ```typescript
+ * import { getDefineSlots } from 'oxlint-plugin-kit/vue'
+ *
+ * // For const slots = defineSlots<Slots>().
+ * getDefineSlots(context.sourceCode, node)?.typeArgument?.type // 'TSTypeReference'
+ * ```
+ */
+export function getDefineSlots(
+  sourceCode: VueSourceCode,
+  node: ESTree.CallExpression,
+) {
+  if (!isVueCompilerMacro(sourceCode, node, 'defineSlots')) {
+    return undefined
+  }
+
+  return {
+    typeArgument: node.typeArguments?.params[0],
+  }
+}
+
+/**
+ * Reads the exposed expression and optional type from a standalone defineExpose call.
+ * @param sourceCode - Scope access for resolving bindings in the current script.
+ * @param node - Call expression to inspect.
+ * @returns The runtime and type arguments, each optional, or `undefined` for an unmatched call.
+ *
+ * @example
+ * ```typescript
+ * import { getDefineExpose } from 'oxlint-plugin-kit/vue'
+ *
+ * // For a top-level defineExpose({ reset }) statement.
+ * getDefineExpose(context.sourceCode, node)?.runtime?.type // 'ObjectExpression'
+ * ```
+ */
+export function getDefineExpose(
+  sourceCode: VueSourceCode,
+  node: ESTree.CallExpression,
+) {
+  if (!isVueCompilerMacro(sourceCode, node, 'defineExpose')) {
+    return undefined
+  }
+
+  return {
+    runtime: getArgumentAt(node, 0),
+    typeArgument: node.typeArguments?.params[0],
   }
 }
