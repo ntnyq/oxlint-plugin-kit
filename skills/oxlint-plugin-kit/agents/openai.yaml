@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Oxlint Plugin Kit'
+  short_description: 'Write and test custom Oxlint and ESLint rules'
+  default_prompt: 'Use $oxlint-plugin-kit to flag calls to readFileSync imported from node:fs, including aliases, and test that same-named local functions are allowed.'

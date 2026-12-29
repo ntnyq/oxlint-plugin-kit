@@ -321,6 +321,15 @@ export function defineTypedRule<
  *
  * @param [rule] - The rule definition to return in the direct form.
  * @returns The supplied definition or an identity function for the tuple form.
+ *
+ * @example
+ * ```typescript
+ * import { defineTypedRule } from 'oxlint-plugin-kit'
+ *
+ * const define = defineTypedRule<readonly []>()
+ * const definition = { create: () => ({}) }
+ * define(definition) === definition // true
+ * ```
  */
 export function defineTypedRule(rule?: object): object {
   return rule ?? ((definition: object) => definition)
@@ -382,6 +391,19 @@ export function defineTypedRuleFromSchema<
  *
  * @param rule - The definition validated by the public signature.
  * @returns The same object supplied by the caller.
+ *
+ * @example
+ * ```typescript
+ * import { defineTypedRuleFromSchema } from 'oxlint-plugin-kit'
+ *
+ * const rule = defineTypedRuleFromSchema({
+ *   meta: { schema: [{ type: 'string' }], defaultOptions: ['warn'] },
+ *   create(context) {
+ *     const mode = context.options[0] // inferred as string
+ *     return {}
+ *   },
+ * })
+ * ```
  */
 export function defineTypedRuleFromSchema(rule: object): object {
   return rule

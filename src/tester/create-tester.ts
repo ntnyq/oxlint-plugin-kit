@@ -3,6 +3,10 @@ import type { Rule, RunOptions, TestCases } from './types'
 
 /**
  * Connects RuleTester to a test framework without changing its hooks on import.
+ *
+ * @param describe - Framework hook for collecting suites, which may defer its callback.
+ * @param it - Framework hook for individual cases and any supported focused cases.
+ * @returns The `run` and `runClassic` functions bound to these framework hooks.
  */
 export function createTester(
   describe: RuleTester.DescribeFn,

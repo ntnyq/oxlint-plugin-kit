@@ -52,6 +52,18 @@ export const noThrowString = defineTypedRule({
 })
 ```
 
+## Agent skill
+
+Install the [oxlint-plugin-kit skill](./skills/oxlint-plugin-kit/SKILL.md) to help your coding agent choose APIs when writing and testing custom Oxlint or ESLint rules.
+
+```shell
+npx skills add ntnyq/oxlint-plugin-kit
+```
+
+Tell the agent which linter you use, what the rule should report, and which cases it should allow. The [examples](./skills/oxlint-plugin-kit/references) cover AST traversal, scope analysis, import tracking, static evaluation, Vue scripts, and automated fixes. Try this prompt in Codex.
+
+> Use $oxlint-plugin-kit to write an Oxlint rule that flags calls to `readFileSync` from `node:fs`. Test aliased imports and namespace imports, and allow local functions named `readFileSync`.
+
 ## Documentation
 
 See the [documentation](https://github.com/ntnyq/oxlint-plugin-kit/blob/main/docs/README.md) for rule definitions, API reference, and [rule testing with Vitest, Node.js, Bun, Mocha, Jest, or Rstest](./docs/tester.md).

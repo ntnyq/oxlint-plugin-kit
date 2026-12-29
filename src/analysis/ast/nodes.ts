@@ -57,6 +57,14 @@ export function isNodeOfType(
  * @param node - The AST node to check, which may be absent.
  * @param type - The discriminant to compare against.
  * @returns Whether the node exists and has the requested discriminant.
+ *
+ * @example
+ * ```typescript
+ * import { isNodeOfType } from 'oxlint-plugin-kit'
+ *
+ * // Inside a VariableDeclarator visitor for let count.
+ * isNodeOfType(node.init, 'Literal') // false
+ * ```
  */
 export function isNodeOfType(
   node: ESTree.Node | null | undefined,
@@ -93,6 +101,14 @@ export function findAncestor<Type extends NodeType>(
  * @param node - The node whose parents to inspect.
  * @param type - The discriminant to match.
  * @returns The closest matching parent, or `undefined` if none matches.
+ *
+ * @example
+ * ```typescript
+ * import { findAncestor } from 'oxlint-plugin-kit'
+ *
+ * // Inside a CallExpression visitor for a top-level start() statement.
+ * findAncestor(node, 'FunctionDeclaration') // undefined
+ * ```
  */
 export function findAncestor(
   node: ESTree.Node,
@@ -228,6 +244,15 @@ export function unwrapExpression<Node extends ESTree.Node>(
  * @param node - The AST node to start from.
  * @param [options] - Set `unwrapChain` to remove optional chain wrappers too.
  * @returns The first node outside the supported wrapper types.
+ *
+ * @example
+ * ```typescript
+ * import { unwrapExpression } from 'oxlint-plugin-kit'
+ *
+ * // Inside an ExpressionStatement visitor for (user?.name as string)!.
+ * unwrapExpression(node.expression).type // 'ChainExpression'
+ * unwrapExpression(node.expression, { unwrapChain: true }).type // 'MemberExpression'
+ * ```
  */
 export function unwrapExpression(
   node: ESTree.Node,

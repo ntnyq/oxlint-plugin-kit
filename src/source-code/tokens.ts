@@ -108,6 +108,16 @@ export function isPunctuator(
  * @param token - The candidate token or comment.
  * @param [value] - The optional punctuation text to match.
  * @returns Whether the candidate satisfies both checks.
+ *
+ * @example
+ * ```typescript
+ * import { isPunctuator } from 'oxlint-plugin-kit'
+ *
+ * // Inside an ArrayExpression visitor for [first, second].
+ * const last = context.sourceCode.getLastToken(node)
+ * isPunctuator(last, ']') // true
+ * isPunctuator(last, ')') // false
+ * ```
  */
 export function isPunctuator(token: SourceToken, value?: string): boolean {
   return (

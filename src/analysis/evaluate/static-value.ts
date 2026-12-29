@@ -52,6 +52,15 @@ export function getStaticValue(node: ESTree.Expression): StaticValue | undefined
  * @param [sourceCode] - Scope access for resolving earlier const initializers.
  *   Omitting it evaluates without resolving bindings.
  * @returns A wrapper for the known primitive, or `undefined` if evaluation fails.
+ *
+ * @example
+ * ```typescript
+ * import { getStaticValue } from 'oxlint-plugin-kit'
+ *
+ * // Inside an Identifier visitor for the use of size after const size = 0.
+ * getStaticValue(node) // undefined
+ * getStaticValue(node, context.sourceCode) // { value: 0 }
+ * ```
  */
 export function getStaticValue(
   node: ESTree.Expression,

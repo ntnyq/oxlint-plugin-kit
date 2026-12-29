@@ -57,6 +57,14 @@ export function getStaticPropertyName(node: PropertyNode): string | undefined
  * @param node - The property access or declaration whose key to inspect.
  * @param [sourceCode] - Scope access for resolving identifiers in computed keys.
  * @returns The string form of the key, or `undefined` when it is private or unknown.
+ *
+ * @example
+ * ```typescript
+ * import { getStaticPropertyName } from 'oxlint-plugin-kit'
+ *
+ * // Inside a MemberExpression visitor for settings['font' + 'Size'].
+ * getStaticPropertyName(node) // 'fontSize'
+ * ```
  */
 export function getStaticPropertyName(
   node: PropertyNode,
