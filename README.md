@@ -78,12 +78,18 @@ Use [`oxlint-plugin-kit/vue`](https://github.com/ntnyq/oxlint-plugin-kit/blob/ma
 
 ## Development
 
+Install the Bun version pinned in [`.bun-version`](./.bun-version) before running `pnpm release:check`. It includes `pnpm check:references`, which runs the Bun adapter examples. CI and the release workflow both read the version from this file.
+
 ```shell
 pnpm install
 pnpm release:check
 pnpm build
 pnpm pack --dry-run
 ```
+
+Run `pnpm check:references` with Node.js 24 and Bun installed to build the package and verify the [skill references](./skills/oxlint-plugin-kit/references). CI runs the same checks on Ubuntu. Each public export needs a named import used in a TypeScript example from its own entry point. The checker reads the built JavaScript and declarations, type-checks the examples and runs both JavaScript and TypeScript tests.
+
+Use a standalone `ts` or `js` fence for each test. The checker selects the runner from the tester import and defaults to Node.js. In [the tester guide](./skills/oxlint-plugin-kit/references/testers.md), `js fixture` supplies the shared `cases.mjs` module and `ts adapters` runs the same typed suite against all six adapters.
 
 Exercise utilities in real rules against JavaScript and TypeScript inputs. Cover both rule lifecycles where applicable, including per-file state for `createOnce`.
 

@@ -120,9 +120,14 @@ run({
                 justification: 'reason',
               },
               { type: 'enable', ruleIds: [], justification: '' },
+              {
+                type: 'disable-line',
+                ruleIds: ['no-console'],
+                justification: '',
+              },
             ],
           )
-          assert.equal(problems.length, 1)
+          assert.deepEqual(problems, [])
         },
       }
     },
