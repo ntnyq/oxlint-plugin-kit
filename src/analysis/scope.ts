@@ -1,6 +1,7 @@
 import type {
   Definition,
   ESTree,
+  Ranged,
   Reference,
   Scope,
   SourceCode,
@@ -247,6 +248,85 @@ export function isWithinInitializedRegion(
 }
 
 /**
+ * Checks whether a reference occurs in syntax erased by TypeScript.
+ *
+ * @param node - The reference identifier, including JSX tag names.
+ * @returns Whether an enclosing declaration or type excludes this read at runtime.
+ */
+function isTypeOnlyReference(node: ESTree.Node): boolean {
+  let child = node
+
+  while (child.parent) {
+    const parent = child.parent
+
+    // Legacy decorator calls receive the computed key even for erased fields.
+    // Skip the field itself but keep checking for enclosing ambient declarations.
+    if (
+      (parent.type === 'PropertyDefinition'
+        || parent.type === 'TSAbstractPropertyDefinition'
+        || parent.type === 'TSAbstractAccessorProperty')
+      && (child.type === 'Decorator'
+        || (parent.computed
+          && parent.key === child
+          && parent.decorators.length > 0))
+    ) {
+      child = parent
+      continue
+    }
+
+    if ('declare' in parent && parent.declare) {
+      return true
+    }
+
+    switch (parent.type) {
+      case 'TSTypeQuery':
+      case 'TSTypeReference':
+      case 'TSTypeLiteral':
+      case 'TSInterfaceDeclaration':
+      case 'TSClassImplements':
+      case 'TSTypeAliasDeclaration':
+      case 'TSTypeAnnotation':
+      case 'TSAbstractMethodDefinition':
+      case 'TSAbstractPropertyDefinition':
+      case 'TSAbstractAccessorProperty':
+      case 'TSDeclareFunction':
+        return true
+      case 'ExportNamedDeclaration':
+      case 'ExportSpecifier':
+        if (parent.exportKind === 'type') {
+          return true
+        }
+    }
+
+    child = parent
+  }
+
+  return false
+}
+
+/**
+ * Resolves a runtime read, including JSX components recorded by Oxlint.
+ *
+ * @param reference - A reference from the file's scope manager.
+ * @returns The binding for a runtime read, or undefined for other references.
+ */
+export function getRuntimeReadVariable(
+  reference: Reference,
+): Variable | undefined {
+  const { identifier, resolved } = reference
+
+  if (
+    !reference.isRead()
+    || !resolved?.defs.length
+    || isTypeOnlyReference(identifier)
+  ) {
+    return undefined
+  }
+
+  return resolved
+}
+
+/**
  * Returns reads of outer bindings, including reads in nested closures.
  * Excludes predefined globals, unresolved names, and type-only references.
  *
@@ -273,33 +353,87 @@ export function getCapturedReferences(
   }
 
   return sourceCode.getScope(node).through.filter(reference => {
-    const { identifier, resolved } = reference
+    const variable = getRuntimeReadVariable(reference)
 
-    if (
-      !reference.isRead()
-      || identifier.type !== 'Identifier'
-      || !resolved?.defs.length
-      || resolved.scope.block === node
-    ) {
-      return false
-    }
-
-    // Oxlint also records reads in type syntax, including value names in typeof queries.
-    for (
-      let parent: ESTree.Node | null = identifier.parent;
-      parent && parent !== node;
-      parent = parent.parent
-    ) {
-      switch (parent.type) {
-        case 'TSTypeQuery':
-        case 'TSTypeReference':
-        case 'TSTypeLiteral':
-        case 'TSInterfaceDeclaration':
-        case 'TSClassImplements':
-          return false
-      }
-    }
-
-    return true
+    return variable !== undefined && variable.scope.block !== node
   })
+}
+
+/**
+ * Indexes references once per file, including occurrences owned by outer scopes.
+ */
+const fileReferences = new WeakMap<ESTree.Program, Reference[]>()
+
+/**
+ * Gets references whose identifiers lie entirely inside a node or source range.
+ *
+ * @param sourceCode - The current file's AST and scope manager.
+ * @param target - A ranged node or token, or a half-open pair of source offsets.
+ * @returns References in source order, including nested scopes, writes and unresolved names.
+ *   Empty or invalid ranges return an empty array.
+ *
+ * @example
+ * ```typescript
+ * import { getReferencesInRange } from 'oxlint-plugin-kit'
+ *
+ * // Inside an ObjectExpression visitor for { run: () => log(value) }.
+ * getReferencesInRange(context.sourceCode, node).map(ref => ref.identifier.name)
+ * // ['log', 'value']
+ * ```
+ */
+export function getReferencesInRange(
+  sourceCode: Pick<SourceCode, 'ast' | 'scopeManager'>,
+  target: Ranged | readonly [number, number],
+): readonly Reference[] {
+  const [start, end] = 'range' in target ? target.range : target
+
+  if (
+    !Number.isInteger(start)
+    || !Number.isInteger(end)
+    || start < 0
+    || start >= end
+    || end > sourceCode.ast.range[1]
+  ) {
+    return []
+  }
+
+  let references = fileReferences.get(sourceCode.ast)
+
+  if (!references) {
+    references = sourceCode.scopeManager.scopes
+      .flatMap(scope => scope.references)
+      .toSorted((a, b) => a.identifier.range[0] - b.identifier.range[0])
+    fileReferences.set(sourceCode.ast, references)
+  }
+
+  // Find the first possible match without rescanning earlier scopes on each query.
+  let low = 0
+  let high = references.length
+
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2)
+
+    if (references[middle]!.identifier.range[0] < start) {
+      low = middle + 1
+    } else {
+      high = middle
+    }
+  }
+
+  const matches: Reference[] = []
+
+  for (let index = low; index < references.length; index++) {
+    const reference = references[index]!
+    const range = reference.identifier.range
+
+    if (range[0] >= end) {
+      break
+    }
+
+    if (range[1] <= end) {
+      matches.push(reference)
+    }
+  }
+
+  return matches
 }

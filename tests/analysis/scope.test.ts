@@ -7,6 +7,7 @@ import {
   findReference,
   findVariable,
   getCapturedReferences,
+  getReferencesInRange,
 } from '../../src'
 import { getEarlierConstDefinition } from '../../src/analysis/scope'
 import { run } from '../../src/tester/vitest'
@@ -227,7 +228,117 @@ run({
     },
     'const a = 1; const f = (a) => a',
     'const f = () => console.log(missing)',
+    {
+      code: 'import { d, key, other, type T } from "pkg"; function outer() { abstract class A { @d abstract [key]: T; @d declare [other]: T } }',
+      filename: 'captured-keys.ts',
+      settings: { names: ['key', 'd', 'other', 'd'] },
+    },
+    {
+      code: 'import { d, token, type T } from "pkg"; function outer() { abstract class A { @d<T>(token) abstract x: T; @d(token) declare y: T } }',
+      filename: 'capture-decorators.ts',
+      settings: { names: ['d', 'token', 'd', 'token'] },
+    },
+    {
+      code: 'import Foo from "foo"; const f = () => <Foo/>',
+      filename: 'capture.jsx',
+      settings: { names: ['Foo'] },
+    },
+    {
+      code: 'import * as UI from "ui"; const f = () => <UI.Button/>',
+      filename: 'capture.tsx',
+      settings: { names: ['UI'] },
+    },
     { filename: 'ambient.ts', code: 'declare function f(): void' },
   ],
+  invalid: [],
+})
+
+run({
+  name: 'references in nested scopes and partial ranges',
+  rule: defineTypedRule({
+    createOnce(context) {
+      return {
+        ObjectExpression(node) {
+          const { sourceCode } = context
+          const [from, to] = node.range
+
+          for (const range of [
+            [NaN, to],
+            [-1, to],
+            [from, Infinity],
+            [from, from],
+            [to, from],
+            [from, to + 0.5],
+            [from, sourceCode.text.length + 1],
+          ] as const) {
+            assert.equal(getReferencesInRange(sourceCode, range).length, 0)
+          }
+
+          const references = getReferencesInRange(sourceCode, node)
+
+          expectTypeOf(references).toEqualTypeOf<readonly Reference[]>()
+          const names = references.map(ref => ref.identifier.name)
+
+          assert.deepEqual(names, ['first', 'log', 'first', 'last'])
+          assert.equal(references[1]?.resolved, null)
+          const [start, end] = references[0]!.identifier.range
+
+          assert.deepEqual(
+            getReferencesInRange(context.sourceCode, [start + 1, end]),
+            [],
+          )
+          assert.deepEqual(
+            getReferencesInRange(context.sourceCode, [start, end - 1]),
+            [],
+          )
+          assert.equal(
+            getReferencesInRange(context.sourceCode, [start, end])[0],
+            references[0],
+          )
+        },
+        VariableDeclarator(node) {
+          const refs = getReferencesInRange(context.sourceCode, node)
+
+          assert.equal(refs[0]?.identifier, node.id)
+          assert.ok(refs[0]?.isWrite())
+        },
+      }
+    },
+  }),
+  config: { languageOptions: { parserOptions: { lang: 'ts' } } },
+  valid: [
+    'const obj = { first, run: () => log(first), last }; outside()',
+    'before(); const other: object = { first, run() { log(first) }, last }',
+  ],
+  invalid: [],
+})
+
+run({
+  name: 'references in tokens and full file ranges',
+  rule: defineTypedRule({
+    create({ sourceCode }) {
+      return {
+        Program(node) {
+          const token = sourceCode.getFirstToken(node)!
+          const refs = getReferencesInRange(sourceCode, token)
+          const all = getReferencesInRange(sourceCode, [
+            0,
+            sourceCode.text.length,
+          ])
+
+          assert.deepEqual(
+            refs.map(ref => ref.identifier.name),
+            ['send'],
+          )
+          assert.deepEqual(
+            all.map(ref => ref.identifier.name),
+            ['send', 'value'],
+          )
+          assert.equal(refs[0], all[0])
+        },
+      }
+    },
+  }),
+  valid: ['  send(value) // end\n  '],
   invalid: [],
 })

@@ -66,3 +66,52 @@ run({
 Ranges use an exclusive end. In the first invalid case the closing call parenthesis starts at column 15 and sits outside the reported range. A report covering the original argument can also use `node: arg`. Use `loc` for a span that has no single corresponding AST node.
 
 The example only inspects direct conditional arguments. Decide whether TypeScript assertions around the whole expression also count before using `unwrapExpression`. Keep the original argument when measuring the outer grouping.
+
+## Require a blank line after a multiline import
+
+Check the entire import with `isNodeOnSingleLine`. Pass `sourceCode` to `getLinesBetween` so that a comment alone cannot satisfy the spacing rule. Omit it when all intervening lines count.
+
+```ts
+import {
+  defineTypedRule,
+  getLinesBetween,
+  isNodeOnSingleLine,
+} from 'oxlint-plugin-kit'
+import { run } from 'oxlint-plugin-kit/node-tester'
+
+const rule = defineTypedRule({
+  meta: { messages: { gap: 'Leave a blank line after a multiline import.' } },
+  create({ sourceCode, report }) {
+    return {
+      Program({ body }) {
+        for (const [index, node] of body.entries()) {
+          if (node.type !== 'ImportDeclaration' || isNodeOnSingleLine(node))
+            continue
+          const next = body[index + 1]
+          if (next && getLinesBetween(node, next, sourceCode) === 0) {
+            report({ node: next, messageId: 'gap' })
+          }
+        }
+      },
+    }
+  },
+})
+
+const multiline = "import {\n  read,\n} from 'io'"
+
+run({
+  name: 'space-after-multiline-import',
+  rule,
+  valid: [
+    "import { read } from 'io'\nread()",
+    multiline,
+    multiline + '\n  \nread()',
+  ],
+  invalid: [
+    {
+      code: multiline + '\n// open file\nread()',
+      errors: [{ messageId: 'gap', line: 5, column: 0 }],
+    },
+  ],
+})
+```

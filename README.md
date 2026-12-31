@@ -93,6 +93,12 @@ Use a standalone `ts` or `js` fence for each test. The checker selects the runne
 
 Exercise utilities in real rules against JavaScript and TypeScript inputs. Cover both rule lifecycles where applicable, including per-file state for `createOnce`.
 
+## Credits
+
+The implementations of `mergeFixes`, `isRuleDisabledAt`, `getNodeRangeWithComments`, `getReferencesInRange`, `getLinesBetween`, `isNodeOnSingleLine`, `isImmediatelyInvoked`, `isInsideDeferredFunction`, `getDecoratorName`, and `getNodeDecorators` draw on the [source code of `eslint-plugin-perfectionist`](https://github.com/azat-io/eslint-plugin-perfectionist/tree/f94dc9d/utils).
+
+The same plugin inspired the dependency analysis in `getNodeDependencies`, grouping in `partitionNodes`, and fix reuse in `createSharedFix`.
+
 ## License
 
 [MIT](./LICENSE) License © 2026-PRESENT [ntnyq](https://github.com/ntnyq)

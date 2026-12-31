@@ -28,7 +28,7 @@ For shared rules, keep host-specific reporting and scope access separate. Test t
 
 Choose a worked example by the distinction the rule needs to make. Each example includes an Oxlint rule and tests. Save its TypeScript block as a standalone `*.test.mts` file in a project with Oxlint and the kit installed. Run `node --test <file>` with a Node version that supports type stripping. The Oxlint tests use one-based lines and zero-based columns. ESLint RuleTester uses one-based columns.
 
-- [AST traversal](./references/ast.md) distinguishes a property write from a read or a write inside a nested function.
+- [AST traversal](./references/ast.md) distinguishes a property write from a read or a write inside a nested function. Use `isImmediatelyInvoked` for direct callees and `isInsideDeferredFunction` for execution boundaries, including generator bodies and parameter decorators. Treat `getNodeDecorators` results as read-only.
 - [Expression analysis](./references/expressions.md) follows const initializers, checks callback returns and identifies arguments without side effects.
 - [Scope analysis](./references/scope.md) distinguishes a captured variable from a shadowing parameter.
 - [Import tracking](./references/imports.md) distinguishes a call to an imported function from passing it as a callback.
@@ -36,29 +36,32 @@ Choose a worked example by the distinction the rule needs to make. Each example 
 
 Import these helpers from `oxlint-plugin-kit`. Here `sc` denotes the current file's `context.sourceCode`. Keep the original source node for diagnostics.
 
-| Question                                    | Helpers and decisions                                                                                                                                                                                            |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Which method or property?                   | Use `getMemberCall(node, sc)` for a call, `getStaticPropertyName(node, sc)` for a property, and `isWriteTarget(member)` to distinguish writes.                                                                   |
-| Which module supplied a call?               | Use `getImportedCallee(sc, node)` for direct bindings. Use `getImportedCalleePath(sc, node)` for aliases, destructuring, and nested members. Match the source and every path segment, including the length.      |
-| Is the imported function passed as a value? | Use `getImportedExpressionPath(sc, expression)`. A default import begins with `'default'`. A namespace itself has an empty path.                                                                                 |
-| Which import or reference?                  | Use `getImportBinding(sc, id)` for one direct reference and `getImportReferences(sc, specifier)` for uses of an import. An empty list can also mean resolution failed.                                           |
-| Global or shadowed?                         | Use `isGlobalIdentifier(id, sc, name)` or `getGlobalName(node, sc)` for aliases and global object members. Set `allowUnresolved` only when undeclared names count.                                               |
-| Which scope?                                | Use `findVariable(sc.getScope(node), name)` for a lookup by name, `findReference(sc, id)` for a specific occurrence, and `getCapturedReferences(fn, sc)` for captured bindings.                                  |
-| Which initializer?                          | Use `unwrapExpression` for TypeScript wrappers, `isConstDefinition` for declarations, `getConstInitializer` for one step, and `resolveExpression(expr, sc)` for safe alias chains. Check the returned node type. |
-| Which enclosing construct?                  | Narrow with `isNodeOfType`, find the nearest ancestor with `findAncestor`, and compare `getExecutionOwner` results to exclude nested functions. The latter starts at the parent.                                 |
-| What does a function return?                | Use `getFunctionReturnExpression(fn)` for simple returns. Only report a definitely invalid call when `isDefinitelyNonCallable(expr, sc)` confirms it.                                                            |
-| Is a value known?                           | Check `getStaticString(expr, sc)` against `undefined` to preserve empty strings. A known undefined value from `getStaticValue` is wrapped in `{ value: undefined }`.                                             |
-| Is an option missing?                       | Pass `getStaticObject(expr, sc)` to `getStaticObjectProperty(object, name)`. Report absence only for `missing`. Later spreads and computed writes can yield `unknown`.                                           |
+| Question                                    | Helpers and decisions                                                                                                                                                                                                                                |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Which decorators?                           | Use `getNodeDecorators(node)` on the declaration, member, or parameter. Compare the full result of `getDecoratorName(decorator, sc)` as in [matching decorators](./references/ast.md#match-a-qualified-method-decorator).                            |
+| Which method or property?                   | Use `getMemberCall(node, sc)` for a call, `getStaticPropertyName(node, sc)` for a property, and `isWriteTarget(member)` to distinguish writes.                                                                                                       |
+| Which module supplied a call?               | Use `getImportedCallee(sc, node)` for direct bindings. Use `getImportedCalleePath(sc, node)` for aliases, destructuring, and nested members. Match the source and every path segment, including the length.                                          |
+| Is the imported function passed as a value? | Use `getImportedExpressionPath(sc, expression)`. A default import begins with `'default'`. A namespace itself has an empty path.                                                                                                                     |
+| Which import or reference?                  | Use `getImportBinding(sc, id)` for one direct reference and `getImportReferences(sc, specifier)` for uses of an import. An empty list can also mean resolution failed.                                                                               |
+| Global or shadowed?                         | Use `isGlobalIdentifier(id, sc, name)` or `getGlobalName(node, sc)` for aliases and global object members. Set `allowUnresolved` only when undeclared names count.                                                                                   |
+| Which scope?                                | Use `findVariable(sc.getScope(node), name)` for a lookup by name, `findReference(sc, id)` for a specific occurrence, `getReferencesInRange(sc, node)` for all occurrences, and `getCapturedReferences(fn, sc)` for captured bindings.                |
+| Which external bindings are read?           | Use `getNodeDependencies(node, sc)` for distinct bindings, including JSX components, field decorators and their computed keys. Set `includeDeferred: false` to skip reads in nested deferred functions. See [scope analysis](./references/scope.md). |
+| Which nodes belong together?                | Use `partitionNodes(nodes, shouldSplit)` to split adjacent nodes by blank lines, comments or a rule-specific boundary. See [AST traversal](./references/ast.md).                                                                                     |
+| Which initializer?                          | Use `unwrapExpression` for TypeScript wrappers, `isConstDefinition` for declarations, `getConstInitializer` for one step, and `resolveExpression(expr, sc)` for safe alias chains. Check the returned node type.                                     |
+| Which enclosing construct?                  | Narrow with `isNodeOfType`, find the nearest ancestor with `findAncestor`, and compare `getExecutionOwner` results to exclude nested functions. The latter starts at the parent.                                                                     |
+| What does a function return?                | Use `getFunctionReturnExpression(fn)` for simple returns. Only report a definitely invalid call when `isDefinitelyNonCallable(expr, sc)` confirms it.                                                                                                |
+| Is a value known?                           | Check `getStaticString(expr, sc)` against `undefined` to preserve empty strings. A known undefined value from `getStaticValue` is wrapped in `{ value: undefined }`.                                                                                 |
+| Is an option missing?                       | Pass `getStaticObject(expr, sc)` to `getStaticObjectProperty(object, name)`. Report absence only for `missing`. Later spreads and computed writes can yield `unknown`.                                                                               |
 
 ## Inspect source text and plan fixes
 
 Choose the source representation that preserves the information needed by the rule. Run each TypeScript block as a separate test file.
 
-- [SourceCode and ranges](./references/source-code.md) distinguishes grouping parentheses from call delimiters and converts offsets to diagnostic locations.
+- [SourceCode and ranges](./references/source-code.md) distinguishes grouping parentheses from call delimiters and converts offsets to diagnostic locations. Use `isNodeOnSingleLine` for individual spans and `getLinesBetween` for gaps.
 - [Tokens and punctuation](./references/tokens.md) finds an adjacent union separator and preserves intervening comments during removal.
-- [Comments and directives](./references/comments.md) checks TODO markers in the token stream and reads parsed suppression justifications.
+- [Comments and directives](./references/comments.md) covers TODO markers, suppression reasons, `isRuleDisabledAt` checks on both sides of inline directives and `getNodeRangeWithComments` boundaries inside parentheses.
 - [Declaration JSDoc](./references/jsdoc.md) associates documentation with exports and reports missing blocks at function headers.
-- [Safe fixes](./references/fixes.md) covers literal replacement, comma lists with holes, unused import removal, and diagnostics without edits.
+- [Safe fixes](./references/fixes.md) covers literal replacement, comma lists with holes, unused import removal, combining edits with `mergeFixes`, and sharing one computed replacement with `createSharedFix`. For a clean first Oxlint pass, [report a group once or use independent edits](./references/fixes.md#choose-a-reporting-strategy).
 
 ## Verify the rule
 

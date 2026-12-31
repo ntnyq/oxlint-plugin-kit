@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import type { ESTree, SourceCode } from '@oxlint/plugins'
 import { expectTypeOf, it } from 'vitest'
 import {
   defineTypedRule,
   getFunctionHeadLocation,
+  getLinesBetween,
+  isNodeOnSingleLine,
   getLintDirectives,
   getParenthesizedRange,
+  isRuleDisabledAt,
 } from '../../src'
 import type { LintDirective } from '../../src'
 import { getParenthesizedSpan } from '../../src/source-code/queries'
@@ -256,5 +260,143 @@ run({
     },
   }),
   valid: ['(value)'],
+  invalid: [],
+})
+
+run({
+  name: 'rule disable regions and line directives',
+  rule: defineTypedRule({
+    createOnce(context) {
+      return {
+        ExpressionStatement(node) {
+          assert.equal(
+            isRuleDisabledAt(context.sourceCode, node, 'demo/check'),
+            context.sourceCode.getText(node).startsWith('hidden'),
+          )
+        },
+      }
+    },
+  }),
+  valid: [
+    '/* oxlint-enable demo/check */visible();/* oxlint-disable demo/check */hidden();/* oxlint-disable demo/check */hidden();/* oxlint-enable demo/check */visible()',
+    '/* eslint-disable-next-line demo/check\r\n */\r\nhidden()\r\nvisible()',
+    'hidden(); /* oxlint-disable-line demo/check */ visible()',
+    'visible(); /* oxlint-disable-next-line demo/check */ hidden();\nhidden();\nvisible()',
+    'hidden(); /* oxlint-disable-line */ hidden(); /* oxlint-disable-line */ visible()',
+    'visible(); /* oxlint-disable-next-line */ hidden(); /* oxlint-disable-next-line */ hidden();\nhidden()',
+    'hidden() /* oxlint-disable-line */\nvisible()',
+    'visible()\nhidden() // eslint-disable-line demo/check, other -- reason\nvisible()',
+    '// oxlint-disable-next-line demo/check\nhidden()\nvisible()',
+    '/* eslint-disable */\nhidden()\n/* eslint-enable demo/check */\nhidden()\n/* eslint-enable */\nvisible()',
+    '/* oxlint-disable demo/check */ hidden(); /* oxlint-enable */ hidden(); /* oxlint-enable demo/check */ visible()',
+    '// oxlint-disable other/check\nvisible()\n// oxlint-disable demo/check\nhidden()',
+    'visible()',
+  ],
+  invalid: [],
+})
+
+run({
+  name: 'independent rule suppression lookups in reverse order',
+  rule: defineTypedRule({
+    create({ sourceCode }) {
+      return {
+        Program(node) {
+          const states = node.body
+            .toReversed()
+            .map(statement =>
+              ['demo/a', 'demo/b', 'demo/c'].map(id =>
+                isRuleDisabledAt(sourceCode, statement, id),
+              ),
+            )
+
+          assert.deepEqual(states, [
+            [false, false, false],
+            [false, true, false],
+            [true, true, true],
+            [true, true, false],
+            [false, false, false],
+          ])
+        },
+      }
+    },
+  }),
+  valid: [
+    'a(); /* oxlint-disable demo/a, demo/b */ b(); /* oxlint-disable */ c(); /* oxlint-enable demo/a */ /* oxlint-enable */ d(); /* oxlint-enable demo/b */ e()',
+  ],
+  invalid: [],
+})
+
+run({
+  name: 'source line boundaries',
+  rule: defineTypedRule({
+    create({ sourceCode, settings }) {
+      return {
+        Program({ body }) {
+          const left = body[0]
+          const right = body.at(-1)
+
+          assert.ok(left && right)
+          const single = isNodeOnSingleLine(left)
+          const gap = getLinesBetween(left, right)
+
+          expectTypeOf(single).toEqualTypeOf<boolean>()
+          expectTypeOf(gap).toEqualTypeOf<number>()
+          assert.equal(single, settings['single'])
+          assert.equal(gap, settings['gap'])
+          assert.equal(
+            getLinesBetween(left, right, sourceCode),
+            settings['blank'],
+          )
+          assert.equal(getLinesBetween(right, left), 0)
+          assert.equal(getLinesBetween(left, left, sourceCode), 0)
+        },
+      }
+    },
+  }),
+  valid: [
+    { code: 'a(); b()', settings: { single: true, gap: 0, blank: 0 } },
+    { code: 'a();\nb()', settings: { single: true, gap: 0, blank: 0 } },
+    {
+      code: 'a(\n  x\n);\n\n// note\nc();\n  \t\nb(\n)',
+      settings: { single: false, gap: 4, blank: 2 },
+    },
+    {
+      code: 'a<T>();\r\n\r\nb()',
+      filename: 'lines.ts',
+      settings: { single: true, gap: 1, blank: 1 },
+    },
+  ],
+  invalid: [],
+})
+
+const guide = readFileSync(
+  new URL('../../docs/source-code.md', import.meta.url),
+  'utf8',
+)
+const directiveExample = guide
+  .split('## `isRuleDisabledAt(')[1]
+  ?.split(/```js\r?\n/u)[1]
+  ?.split('```')[0]
+
+assert.ok(directiveExample)
+run({
+  name: 'rule suppression example from the source code guide',
+  rule: defineTypedRule({
+    create({ sourceCode }) {
+      return {
+        Program({ body }) {
+          const disabled = body.filter(node =>
+            isRuleDisabledAt(sourceCode, node, 'demo/check'),
+          )
+
+          assert.deepEqual(
+            disabled.map(node => sourceCode.getText(node)),
+            ['first()', 'fourth()', 'fifth()'],
+          )
+        },
+      }
+    },
+  }),
+  valid: [directiveExample],
   invalid: [],
 })

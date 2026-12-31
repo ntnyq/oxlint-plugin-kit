@@ -1,4 +1,5 @@
 import type { Comment, ESTree, SourceCode } from '@oxlint/plugins'
+import { getNodeDecorators } from '../analysis/ast/decorators.ts'
 import { isExpressionWrapper } from '../analysis/ast/nodes.ts'
 
 /**
@@ -90,10 +91,8 @@ export function getDeclarationComments(
 
   anchors.add(declaration)
 
-  if ('decorators' in declaration && declaration.decorators) {
-    for (const decorator of declaration.decorators) {
-      anchors.add(decorator)
-    }
+  for (const decorator of getNodeDecorators(declaration)) {
+    anchors.add(decorator)
   }
 
   const comments = new Set<Comment>()

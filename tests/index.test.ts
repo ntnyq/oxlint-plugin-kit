@@ -2,15 +2,26 @@ import { expect, expectTypeOf, it } from 'vitest'
 import * as api from '../src'
 import { getMemberCall } from '../src/analysis/ast/calls'
 import type { MemberCall } from '../src/analysis/ast/calls'
-import { getFunctionReturnExpression } from '../src/analysis/ast/functions'
+import {
+  getDecoratorName,
+  getNodeDecorators,
+} from '../src/analysis/ast/decorators'
+import {
+  getFunctionReturnExpression,
+  isImmediatelyInvoked,
+  isInsideDeferredFunction,
+} from '../src/analysis/ast/functions'
 import {
   findAncestor,
   getExecutionOwner,
   isNodeOfType,
   unwrapExpression,
 } from '../src/analysis/ast/nodes'
+import { partitionNodes } from '../src/analysis/ast/partition'
 import type * as ast from '../src/analysis/ast/types'
 import { isWriteTarget } from '../src/analysis/ast/write-target'
+import { getNodeDependencies } from '../src/analysis/dependencies'
+import type { NodeDependenciesOptions } from '../src/analysis/dependencies'
 import { isDefinitelyNonCallable } from '../src/analysis/evaluate/callable'
 import {
   getStaticObject,
@@ -37,11 +48,14 @@ import {
   findReference,
   findVariable,
   getCapturedReferences,
+  getReferencesInRange,
   isConstDefinition,
 } from '../src/analysis/scope'
 import { hasSideEffect } from '../src/analysis/side-effects'
 import { defineTypedRule, defineTypedRuleFromSchema } from '../src/rules/define'
 import type * as rule from '../src/rules/types'
+import { getNodeRangeWithComments } from '../src/source-code/comment-range'
+import type { NodeRangeWithCommentsOptions } from '../src/source-code/comment-range'
 import { removeImportSpecifier } from '../src/source-code/import-fixes'
 import type { RemoveImportSpecifierOptions } from '../src/source-code/import-fixes'
 import { getDeclarationJsdoc } from '../src/source-code/jsdoc'
@@ -49,24 +63,32 @@ import {
   removeCommaSeparatedItem,
   removeSeparatedItem,
 } from '../src/source-code/list-fixes'
+import { mergeFixes } from '../src/source-code/merge-fixes'
 import {
   getFunctionHeadLocation,
+  getLinesBetween,
   getLintDirectives,
   getParenthesizedRange,
+  isNodeOnSingleLine,
+  isRuleDisabledAt,
 } from '../src/source-code/queries'
 import type { LintDirective } from '../src/source-code/queries'
+import { createSharedFix } from '../src/source-code/shared-fix'
 import { isComment, isPunctuator } from '../src/source-code/tokens'
 
 it('re-exports the public runtime functions from their source modules', () => {
   expect({ ...api }).toStrictEqual({
+    createSharedFix,
     defineTypedRule,
     defineTypedRuleFromSchema,
     findAncestor,
     findReference,
     findVariable,
     getCapturedReferences,
+    getReferencesInRange,
     getConstInitializer,
     getDeclarationJsdoc,
+    getDecoratorName,
     getExecutionOwner,
     getFunctionHeadLocation,
     getFunctionReturnExpression,
@@ -76,9 +98,15 @@ it('re-exports the public runtime functions from their source modules', () => {
     getImportedCallee: importPaths.getImportedCallee,
     getImportedCalleePath: importPaths.getImportedCalleePath,
     getImportedExpressionPath: importPaths.getImportedExpressionPath,
+    getLinesBetween,
     getLintDirectives,
     getMemberCall,
+    getNodeDecorators,
+    getNodeDependencies,
+    getNodeRangeWithComments,
     getParenthesizedRange,
+    isNodeOnSingleLine,
+    isRuleDisabledAt,
     getStaticObject,
     getStaticObjectProperty,
     getStaticPropertyName,
@@ -89,9 +117,13 @@ it('re-exports the public runtime functions from their source modules', () => {
     isConstDefinition,
     isDefinitelyNonCallable,
     isGlobalIdentifier,
+    isImmediatelyInvoked,
+    isInsideDeferredFunction,
     isNodeOfType,
     isPunctuator,
     isWriteTarget,
+    mergeFixes,
+    partitionNodes,
     removeCommaSeparatedItem,
     removeImportSpecifier,
     removeSeparatedItem,
@@ -101,6 +133,7 @@ it('re-exports the public runtime functions from their source modules', () => {
 })
 
 it('re-exports the public analysis types', () => {
+  expectTypeOf<api.NodeDependenciesOptions>().toEqualTypeOf<NodeDependenciesOptions>()
   expectTypeOf<api.MemberCall>().toEqualTypeOf<MemberCall>()
   expectTypeOf<api.NodeType>().toEqualTypeOf<ast.NodeType>()
   expectTypeOf<api.NodeOfType<'Identifier'>>().toEqualTypeOf<
@@ -135,6 +168,7 @@ it('re-exports the public rule types', () => {
 })
 
 it('re-exports the public source-code types', () => {
+  expectTypeOf<api.NodeRangeWithCommentsOptions>().toEqualTypeOf<NodeRangeWithCommentsOptions>()
   expectTypeOf<api.LintDirective>().toEqualTypeOf<LintDirective>()
   expectTypeOf<api.RemoveImportSpecifierOptions>().toEqualTypeOf<RemoveImportSpecifierOptions>()
 })

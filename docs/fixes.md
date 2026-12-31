@@ -1,6 +1,6 @@
 # Fixes
 
-Pass the Oxlint `Fixer` from a report's fix callback and the current file's `SourceCode` to these helpers. Set `meta.fixable` on the rule that reports the fix. Each helper returns edits as `Fix[]` in source order or `undefined` when it cannot make the requested edit.
+For removal helpers, pass the Oxlint `Fixer` from a report's fix callback and the current file's `SourceCode` to these helpers. Set `meta.fixable` on the rule that reports the fix. Each removal helper returns edits as `Fix[]` in source order or `undefined` when it cannot make the requested edit.
 
 ## `removeSeparatedItem(fixer, sourceCode, item, separator?)`
 
@@ -39,3 +39,83 @@ The helper skips all edits to an import with a preceding or internal `@ts-expect
 The helper also returns `undefined` if a comment would be lost or the requested edit cannot preserve module loading under the selected option. With the default settings, this includes removing the final binding from a source-phase or deferred import, as well as edits that leave only inline `type` specifiers or delete a sole inline `type` specifier. Inline type imports can affect emitted module loading depending on the TypeScript configuration.
 
 Fixes can overlap when multiple bindings in one declaration or multiple module markers are being removed. Later passes see which bindings and declarations remain.
+
+## `mergeFixes(sourceCode, fixes)`
+
+Combines a `readonly Fix[]` into one `Fix` using offsets in the original text. The input order is preserved in the caller's array. The replacement spans the earliest start through the latest end, including unchanged text between edits. Other fixes in that gap can conflict with the merged fix.
+
+Adjacent edits are allowed. Insertions at the same offset keep their input order and precede a replacement starting there. Empty input, overlapping edits, and reversed, fractional or out-of-bounds offsets return `undefined`. Edits that split a UTF-16 surrogate pair also return `undefined`.
+
+```ts
+import { mergeFixes } from 'oxlint-plugin-kit'
+
+mergeFixes({ text: 'x + y' }, [
+  { range: [4, 5], text: 'b' },
+  { range: [0, 1], text: 'a' },
+]) // { range: [0, 5], text: 'a + b' }
+```
+
+## `createSharedFix(createFix)`
+
+Returns a fix callback for diagnostics that need the same replacement. The first call passes its `Fixer` to `createFix`. Later calls return the cached result, including `null` or `undefined`. If the factory throws, the original error propagates and the next call retries.
+
+```ts
+import { createSharedFix, mergeFixes } from 'oxlint-plugin-kit'
+
+// Inside a visitor, after selecting the enabled statements to remove.
+const fix = createSharedFix(fixer =>
+  mergeFixes(
+    context.sourceCode,
+    statements.map(node => fixer.remove(node)),
+  ),
+)
+for (const node of statements) {
+  context.report({ node, message: 'Remove this statement.', fix })
+}
+```
+
+Create a fresh callback for each group in each file, inside the visitor when using `createOnce`. Return one `Fix` or a no-fix result. Combine multiple edits with `mergeFixes` first. Exclude suppressed targets before building the replacement.
+
+### Choose how to report multiple violations
+
+For two enabled violations, the Oxlint 1.100.0 CLI integration tests produce these results. All four cases write the expected file, preserve the disabled statement and exit with code 0 on the second pass.
+
+| Reporting strategy                                      | Initial diagnostics | Diagnostics after the first `--fix` | First exit code |
+| ------------------------------------------------------- | ------------------: | ----------------------------------: | --------------: |
+| Attach the same replacement to both reports             |                   2 |                                   1 |               1 |
+| Attach the replacement only to the first of two reports |                   2 |                                   1 |               1 |
+| Report the whole group once with one replacement        |                   1 |                                   0 |               0 |
+| Give each report a separate, non-overlapping edit       |                   2 |                                   0 |               0 |
+
+Use `createSharedFix` when every diagnostic should offer the same replacement and you want to compute it once. Each report still creates a diagnostic. Omitting the fix on later reports leaves those diagnostics active.
+
+For a change that must be applied as a unit, such as reordering a list, **report the group once**. In this example, `statements` contains only enabled targets.
+
+```ts
+import { mergeFixes } from 'oxlint-plugin-kit'
+
+const first = statements[0]
+if (first) {
+  context.report({
+    node: first,
+    message: 'Remove these statements.',
+    fix: fixer =>
+      mergeFixes(
+        context.sourceCode,
+        statements.map(node => fixer.remove(node)),
+      ),
+  })
+}
+```
+
+When each change is safe on its own, **report each target with its own edit**. Keep the edit ranges disjoint.
+
+```ts
+for (const node of statements) {
+  context.report({
+    node,
+    message: 'Remove this statement.',
+    fix: fixer => fixer.remove(node),
+  })
+}
+```

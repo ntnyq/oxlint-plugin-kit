@@ -6,13 +6,8 @@ import {
   getTokenSpan,
   isComment,
   isPunctuator,
+  TS_SUPPRESSION,
 } from './tokens'
-
-/**
- * Matches TypeScript suppression directives at the start of a comment line.
- * TypeScript recognizes these prefixes even without a trailing word boundary.
- */
-const TS_SUPPRESSION = /^[\t */]*@ts-(?:expect-error|ignore)/mu
 
 /**
  * Controls module loading when removing an import specifier.

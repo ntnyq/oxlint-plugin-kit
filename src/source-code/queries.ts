@@ -108,6 +108,7 @@ export function getParenthesizedRange(
  *
  * @param sourceCode - Access to tokens immediately before and after the node.
  * @param node - The expression or list item whose span should include grouping parentheses.
+ * @param [canExpand] - Check the current span before adding each enclosing pair.
  * @returns The span including grouping parentheses while excluding the enclosing syntax's delimiters.
  *
  * @example
@@ -122,10 +123,15 @@ export function getParenthesizedRange(
 export function getParenthesizedSpan(
   sourceCode: Pick<SourceCode, 'getTokenBefore' | 'getTokenAfter'>,
   node: ESTree.Node,
+  canExpand?: (span: Span) => boolean,
 ): Span {
   let item = node
 
   while (item.parent?.type === 'ParenthesizedExpression') {
+    if (canExpand && !canExpand(item)) {
+      return item
+    }
+
     item = item.parent
   }
 
@@ -149,6 +155,10 @@ export function getParenthesizedSpan(
     && after.range[1] <= parent.range[1]
     && !isParentDelimiter(parent, item, after, sourceCode, before)
   ) {
+    if (canExpand && !canExpand(span)) {
+      break
+    }
+
     span = getTokenSpan(before, after)
     before = sourceCode.getTokenBefore(before)
     after = sourceCode.getTokenAfter(after)
@@ -253,4 +263,212 @@ export function getLintDirectives(
     })),
     problems,
   }
+}
+
+/**
+ * Suppressions for a single rule ID or for all rules in one file.
+ */
+interface RuleSuppressions {
+  /**
+   * Exclusive end of each disabled line prefix, indexed by one-based line.
+   */
+  before: Map<number, number>
+  /**
+   * Inclusive start of each disabled line suffix, indexed by one-based line.
+   */
+  after: Map<number, number>
+  /**
+   * Alternating disable and enable offsets in source order.
+   */
+  boundaries: number[]
+}
+
+/**
+ * Indexes by AST because Oxlint can reuse SourceCode across files.
+ * The empty key holds blanket directives independently of named rules.
+ */
+const fileSuppressions = new WeakMap<
+  ESTree.Program,
+  Map<string, RuleSuppressions>
+>()
+
+/**
+ * Groups parsed directives once for repeated queries in any visitor order.
+ *
+ * @param directives - Directives in source order.
+ * @returns Line and region indexes keyed by rule ID.
+ */
+function createSuppressionIndex(
+  directives: readonly LintDirective[],
+): Map<string, RuleSuppressions> {
+  const index = new Map<string, RuleSuppressions>()
+
+  for (const { type, ruleIds, node } of directives) {
+    for (const id of ruleIds.length ? ruleIds : ['']) {
+      let entry = index.get(id)
+
+      if (!entry) {
+        entry = { before: new Map(), after: new Map(), boundaries: [] }
+        index.set(id, entry)
+      }
+
+      if (type === 'disable-line') {
+        // Later directives on the same line cover a longer prefix.
+        entry.before.set(node.loc.start.line, node.range[0])
+      } else if (type === 'disable-next-line') {
+        // Oxlint covers the rest of the comment's end line and the next line.
+        const { line } = node.loc.end
+
+        if (!entry.after.has(line)) {
+          entry.after.set(line, node.range[1])
+        }
+
+        entry.after.set(line + 1, 0)
+      } else {
+        // Repeated disables do not nest. Record only actual state changes.
+        const disabled = entry.boundaries.length % 2 === 1
+
+        if (disabled !== (type === 'disable')) {
+          entry.boundaries.push(node.range[1])
+        }
+      }
+    }
+  }
+
+  return index
+}
+
+/**
+ * Looks up line directives and counts region boundaries at or before a node.
+ *
+ * @param entry - Suppressions for a rule or all rules.
+ * @param node - Diagnostic anchor.
+ * @returns Whether a line directive matches or the last boundary disables the rule.
+ */
+function isSuppressed(
+  entry: RuleSuppressions | undefined,
+  node: Span,
+): boolean {
+  if (!entry) {
+    return false
+  }
+
+  const { line } = node.loc.start
+  const start = node.range[0]
+
+  if (
+    start < (entry.before.get(line) ?? 0)
+    || start >= (entry.after.get(line) ?? Infinity)
+  ) {
+    return true
+  }
+
+  let low = 0
+  let high = entry.boundaries.length
+
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2)
+
+    if (entry.boundaries[middle]! <= start) {
+      low = middle + 1
+    } else {
+      high = middle
+    }
+  }
+
+  // An odd number of transitions leaves the last disable open.
+  return low % 2 === 1
+}
+
+/**
+ * Checks whether a lint directive suppresses a rule at the start of a node.
+ *
+ * @param sourceCode - The current file's AST and directive access.
+ * @param node - The node or token whose start determines the diagnostic location.
+ * @param ruleId - The exact configured rule ID, including any plugin alias.
+ * @returns Whether a blanket or matching rule directive covers the start.
+ *
+ * @example
+ * ```typescript
+ * import { isRuleDisabledAt } from 'oxlint-plugin-kit'
+ *
+ * // Inside a Property visitor, skip protected entries before sorting.
+ * if (isRuleDisabledAt(context.sourceCode, node, 'custom/sort-keys')) return
+ * ```
+ */
+export function isRuleDisabledAt(
+  sourceCode: Pick<SourceCode, 'ast' | 'getDisableDirectives'>,
+  node: Span,
+  ruleId: string,
+): boolean {
+  let index = fileSuppressions.get(sourceCode.ast)
+
+  if (!index) {
+    index = createSuppressionIndex(getLintDirectives(sourceCode).directives)
+    fileSuppressions.set(sourceCode.ast, index)
+  }
+
+  return (
+    isSuppressed(index.get(''), node) || isSuppressed(index.get(ruleId), node)
+  )
+}
+
+/**
+ * Counts complete lines between two source locations in source order.
+ *
+ * @param left - The earlier node, token, or comment.
+ * @param right - The later node, token, or comment.
+ * @param sourceCode - Supply the file's lines to count only whitespace-only lines.
+ * @returns The line count, or zero for adjacent, overlapping, or reversed locations.
+ *
+ * @example
+ * ```typescript
+ * import { getLinesBetween } from 'oxlint-plugin-kit'
+ *
+ * // For two statements separated by a comment line and a blank line.
+ * getLinesBetween(left, right) // 2
+ * getLinesBetween(left, right, context.sourceCode) // 1
+ * ```
+ */
+export function getLinesBetween(
+  left: Pick<ESTree.Node, 'loc'>,
+  right: Pick<ESTree.Node, 'loc'>,
+  sourceCode?: Pick<SourceCode, 'lines'>,
+): number {
+  // Locations are one-based. The left end line is the index of the next line.
+  const start = left.loc.end.line
+  const end = right.loc.start.line - 1
+
+  if (!sourceCode || start >= end) {
+    return Math.max(0, end - start)
+  }
+
+  const { lines } = sourceCode
+  let count = 0
+
+  for (let index = start; index < end; index++) {
+    if (lines[index]?.trim() === '') {
+      count++
+    }
+  }
+
+  return count
+}
+
+/**
+ * Checks whether a source location starts and ends on the same line.
+ *
+ * @param node - The node, token, or comment to inspect.
+ * @returns Whether both endpoints have the same line number.
+ *
+ * @example
+ * ```typescript
+ * import { isNodeOnSingleLine } from 'oxlint-plugin-kit'
+ *
+ * // Inside a CallExpression visitor for send(value).
+ * isNodeOnSingleLine(node) // true
+ * ```
+ */
+export function isNodeOnSingleLine(node: Pick<ESTree.Node, 'loc'>): boolean {
+  return node.loc.start.line === node.loc.end.line
 }

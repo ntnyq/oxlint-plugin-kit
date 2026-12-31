@@ -2,6 +2,12 @@ import type { Comment, PunctuatorToken, Span, Token } from '@oxlint/plugins'
 import type { SingleStringLiteral } from '../shared/types'
 
 /**
+ * Matches TypeScript suppression directives at the start of a comment line.
+ * TypeScript recognizes these prefixes even without a trailing word boundary.
+ */
+export const TS_SUPPRESSION = /^[\t */]*@ts-(?:expect-error|ignore)/mu
+
+/**
  * An Oxlint token or comment, including absent results from token lookups.
  */
 type SourceToken = Token | Comment | null | undefined

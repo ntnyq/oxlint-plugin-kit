@@ -99,3 +99,68 @@ run({
 ```
 
 The returned `problems` array contains native directive parsing problems. Keep those separate from policy violations on successfully parsed directives.
+
+## Check each item before moving it
+
+A report on a container can affect disabled children. Call `isRuleDisabledAt` for each child using the configured rule ID and keep section markers outside the selected range. For inline block comments, `disable-line` protects preceding code and `disable-next-line` protects following code on the same line and the next line. When restoring grouping parentheses, the range stops before a pair containing a boundary comment. Each range query checks a custom boundary at most once per comment. Use a stateless predicate across comments. Triple-slash references, rule configuration blocks and `/* exported name */` stay in place. Ordinary notes starting with `global`, `eslint` or `oxlint` can move with the node. This example reports an array if an enabled item has a leading review note.
+
+```ts
+import {
+  defineTypedRule,
+  getNodeRangeWithComments,
+  isRuleDisabledAt,
+} from 'oxlint-plugin-kit'
+import type { NodeRangeWithCommentsOptions } from 'oxlint-plugin-kit'
+import { run } from 'oxlint-plugin-kit/node-tester'
+
+const options: NodeRangeWithCommentsOptions = {
+  includeParentheses: true,
+  isBoundary: comment => comment.value.trimStart().startsWith('#region'),
+}
+const rule = defineTypedRule({
+  meta: { messages: { review: 'Review the annotated item.' } },
+  create({ sourceCode, report }) {
+    return {
+      ArrayExpression(node) {
+        for (const item of node.elements) {
+          if (!item || isRuleDisabledAt(sourceCode, item, 'demo/review'))
+            continue
+          const [start] = getNodeRangeWithComments(sourceCode, item, options)
+          if (sourceCode.text.slice(start, item.range[0]).includes('REVIEW')) {
+            report({ node, messageId: 'review' })
+            break
+          }
+        }
+      },
+    }
+  },
+})
+
+run({
+  name: 'review',
+  rule,
+  valid: [
+    '[\n// oxlint-disable-next-line demo/review\n/* REVIEW */ value]',
+    '[\n// REVIEW\n// #region\nvalue]',
+    '[/* oxlint-disable-next-line demo/review */ /* REVIEW */ value]',
+    '[(/* #region REVIEW */ (value))]',
+    '[/* exported REVIEW */ value]',
+    '[/* REVIEW */ value // oxlint-disable-line demo/review\n]',
+    '[(/* eslint no-alert: "off" -- REVIEW */ value)]',
+  ],
+  invalid: [
+    {
+      code: '[/* eslint migration REVIEW */ value]',
+      errors: [{ messageId: 'review' }],
+    },
+    {
+      code: '[/* oxlint-disable-line demo/review */ /* REVIEW */ value]',
+      errors: [{ messageId: 'review' }],
+    },
+    {
+      code: '[\n// REVIEW\nvalue]',
+      errors: [{ messageId: 'review' }],
+    },
+  ],
+})
+```
